@@ -3,15 +3,83 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Musik</title>
+        <title>AuraMusica</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="profile.css">
+    <link rel="stylesheet" href="v21.css">
+    <link rel="stylesheet" href="ytm.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+    <meta name="theme-color" content="#080808">
 </head>
 <body>
     <audio id="audio-player"></audio>
     <div class="bg-symbol-container" aria-hidden="true"><span class="bg-symbol">♪</span><span class="bg-symbol">♫</span><span class="bg-symbol">♬</span><span class="bg-symbol">♩</span></div>
     
+    <aside id="sidebar" aria-label="Fő navigáció">
+        <button class="sidebar-brand" data-page="home-page" aria-label="AuraMusica">
+            <span class="brand-mark">A</span>
+            <span class="brand-text">Aura<span>Musica</span></span>
+        </button>
+
+        <nav class="sidebar-nav">
+            <button class="sidebar-link active" data-page="home-page">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                <span data-i18n="nav.home">Kezdőlap</span>
+            </button>
+            <button class="sidebar-link" data-page="search-page">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                <span data-i18n="nav.search">Keresés</span>
+            </button>
+            <button class="sidebar-link" data-page="playlist-page">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h16"/><path d="M20 15v-4l-3 1.5"/></svg>
+                <span data-i18n="nav.playlists">Lejátszási listák</span>
+            </button>
+            <button class="sidebar-link" id="sidebar-community" type="button">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 21v-1a5.5 5.5 0 0 1 5.5-5.5h2A5.5 5.5 0 0 1 15.5 20v1"/><circle cx="17" cy="7" r="2.5"/><path d="M16 14h1a4.5 4.5 0 0 1 4.5 4.5V21"/></svg>
+                <span data-i18n="home.community">Közösség</span>
+            </button>
+            <button class="sidebar-link" data-page="profile-page" data-auth-only="user">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+                <span data-i18n="account.profile">Profil</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-library">
+            <p class="sidebar-heading" data-i18n="home.library">Könyvtár</p>
+            <button class="sidebar-link compact" data-page="profile-page" data-auth-only="user">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.72-8.72 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <span data-i18n="profile.liked">Kedvenc dalaim</span>
+            </button>
+            <button class="sidebar-link compact" data-page="profile-page" data-auth-only="user">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                <span data-i18n="profile.uploads">Feltöltött dalaim</span>
+            </button>
+            <button class="sidebar-link compact" onclick="navigateToAuth()" data-auth-only="guest">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>
+                <span data-i18n="account.login">Bejelentkezés</span>
+            </button>
+        </div>
+
+        <div class="sidebar-footer">
+            <button class="sidebar-upload" id="sidebar-upload">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                <span data-i18n="nav.addMusic">Zene hozzáadása</span>
+            </button>
+            <button class="sidebar-link compact" data-page="settings-page">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+                <span data-i18n="nav.settings">Beállítások</span>
+            </button>
+            <p class="sidebar-version">AuraMusica · v2.1</p>
+        </div>
+    </aside>
+
     <div id="header">
         <div class="header-left">
+            <button class="mobile-brand" data-page="home-page" aria-label="AuraMusica">
+                <span class="brand-mark">A</span>
+                <span class="brand-text">Aura<span>Musica</span></span>
+            </button>
             <button class="nav-item active" data-page="home-page" aria-label="Kezdőlap" aria-current="page" data-i18n-attr="aria-label:nav.home">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
@@ -41,6 +109,11 @@
         </div>
 
         <div class="header-right">
+            <button class="topbar-search" id="topbar-search" type="button" data-page="search-page" aria-label="Keresés" data-i18n-attr="aria-label:nav.search">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                <span class="topbar-search-label" data-i18n="search.placeholder">Keresés...</span>
+                <kbd>/</kbd>
+            </button>
             <button class="add-playlist-btn" id="add-music-btn" title="Zene hozzáadása" data-i18n-attr="title:nav.addMusic">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                             <path d="M9 18V5l12-2v13M9 9l12-2"/>
@@ -68,10 +141,13 @@
                     <span id="user-display-name" data-i18n="account.guest">Vendég</span>
                 </div>
                 <hr class="menu-divider">
-                <button class="account-menu-item" onclick="navigateToAuth()">
+                <button class="account-menu-item" id="account-profile-btn" data-auth-only="user" onclick="openProfile()">
+                    <span data-i18n="account.profile">Profile</span>
+                </button>
+                <button class="account-menu-item" id="account-login-btn" data-auth-only="guest" onclick="navigateToAuth()">
                     <span data-i18n="account.login">Login / Register</span>
                 </button>
-                <button class="account-menu-item logout-btn" onclick="handleLogout()">
+                <button class="account-menu-item logout-btn" id="account-logout-btn" data-auth-only="user" onclick="handleLogout()">
                     <span data-i18n="account.logout">Logout</span>
                 </button>
             </div>
@@ -83,15 +159,79 @@
 
 
         <div id="home-page" class="page active">
-            <div class="section">
-                <h2 class="section-title" data-i18n="common.recents">Recents</h2>
-                
+            <section class="home-hero">
+                <div class="home-hero-copy">
+                    <span class="home-eyebrow" data-i18n="home.eyebrow">A te zenetárad</span>
+                    <h1 class="home-hero-title" id="home-hero-title">AuraMusica</h1>
+                    <p class="home-hero-subtitle" id="home-hero-subtitle" data-i18n="home.heroSubtitle">Válogass a könyvtáradból, vagy indíts egy keverést.</p>
+                    <div class="home-hero-actions">
+                        <button class="home-btn primary" id="home-play" type="button">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                            <span data-i18n="home.play">Lejátszás</span>
+                        </button>
+                        <button class="home-btn" id="home-shuffle" type="button">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                            <span data-i18n="home.shuffle">Keverés</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="home-hero-art" id="home-hero-art" aria-hidden="true"></div>
+            </section>
+
+            <div class="home-chips" id="home-chips" role="group" aria-label="Kezdőlap szűrők" data-i18n-attr="aria-label:home.filters">
+                <button class="home-chip active" type="button" data-home-filter="all" data-i18n="home.filterAll">Mind</button>
+                <button class="home-chip" type="button" data-home-filter="quick" data-i18n="home.quickPicks">Gyors választások</button>
+                <button class="home-chip" type="button" data-home-filter="recents" data-i18n="common.recents">Legutóbbiak</button>
+                <button class="home-chip" type="button" data-home-filter="albums" data-i18n="home.albums">Albumok neked</button>
+                <button class="home-chip" type="button" data-home-filter="artists" data-i18n="search.artists">Előadók</button>
+                <button class="home-chip" type="button" data-home-filter="playlists" data-i18n="home.yourPlaylists">Saját listák</button>
+                <button class="home-chip" type="button" data-home-filter="community" data-i18n="home.community">Közösség</button>
+            </div>
+
+            <section class="section home-section" data-home-section="quick">
+                <div class="section-head">
+                    <h2 class="section-title" data-i18n="home.quickPicks">Gyors választások</h2>
+                </div>
+                <div class="quick-picks" id="home-quick-grid"></div>
+            </section>
+
+            <section class="section home-section" data-home-section="recents">
+                <div class="section-head">
+                    <h2 class="section-title" data-i18n="common.recents">Legutóbbiak</h2>
+                    <button class="section-link" type="button" data-page="search-page" data-i18n="home.viewAll">Összes</button>
+                </div>
                 <div class="grid-container" id="recents-grid"></div>
-            </div>
-            <div class="section">
-                <h2 class="section-title" data-i18n="home.albums">Albums for you</h2>
+            </section>
+
+            <section class="section home-section" data-home-section="albums">
+                <div class="section-head">
+                    <h2 class="section-title" data-i18n="home.albums">Albumok neked</h2>
+                </div>
                 <div class="grid-container" id="albums-grid"></div>
-            </div>
+            </section>
+
+            <section class="section home-section" data-home-section="artists">
+                <div class="section-head">
+                    <h2 class="section-title" data-i18n="search.artists">Előadók</h2>
+                </div>
+                <div class="grid-container artist-grid" id="home-artists"></div>
+            </section>
+
+            <section class="section home-section" id="home-playlists-section" data-home-section="playlists">
+                <div class="section-head">
+                    <h2 class="section-title" data-i18n="home.yourPlaylists">Saját listák</h2>
+                    <button class="section-link" type="button" data-page="playlist-page" data-i18n="home.managePlaylists">Kezelés</button>
+                </div>
+                <div class="grid-container" id="home-playlists"></div>
+            </section>
+
+            <section class="section home-section" id="home-community-section" data-home-section="community">
+                <div class="section-head">
+                    <h2 class="section-title" data-i18n="home.community">Közösség</h2>
+                    <span class="section-note" data-i18n="home.communityHint">Fedezd fel a feltöltőket</span>
+                </div>
+                <div class="community-grid" id="home-community"></div>
+            </section>
         </div>
 
         <div id="search-page" class="page">
@@ -107,23 +247,55 @@
                 
                 <div class="tag-container" id="recent-searches"></div>
             </div>
-            <div class="section">
+            <div class="section" id="search-songs-section">
                 <h2 class="section-title" data-i18n="search.results">Results</h2>
                 <div class="song-list" id="search-results"></div>
+            </div>
+            <div class="section" id="search-albums-section" hidden>
+                <h2 class="section-title" data-i18n="search.albums">Albums</h2>
+                <div class="grid-container" id="search-albums"></div>
+            </div>
+            <div class="section" id="search-artists-section" hidden>
+                <h2 class="section-title" data-i18n="search.artists">Artists</h2>
+                <div class="grid-container" id="search-artists"></div>
             </div>
         </div>
 
         <div id="playlist-page" class="page">
             <div class="playlist-header">
                 <h2 class="section-title" data-i18n="playlists.title">Playlists</h2>
-                
-                <button class="add-playlist-btn" id="create-playlist-btn">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <path d="M12 5v14M5 12h14"/>
-                    </svg>
-                </button>
+
+                <div class="playlist-header-actions">
+                    <button class="import-playlist-btn" id="import-playlist-btn" type="button" data-i18n-attr="title:playlist.importTitle;aria-label:playlist.importTitle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>
+                        <span data-i18n="playlist.import">Importálás</span>
+                    </button>
+                    <button class="add-playlist-btn" id="create-playlist-btn" data-i18n-attr="title:modal.newPlaylist;aria-label:modal.newPlaylist">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
             <div class="playlist-grid" id="playlists-grid"></div>
+        </div>
+
+        <div id="collection-page" class="page">
+            <button type="button" class="collection-back" id="collection-back">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+                <span data-i18n="common.back">Vissza</span>
+            </button>
+            <header class="collection-hero">
+                <img id="collection-cover" class="collection-cover" src="" alt="">
+                <div class="collection-identity">
+                    <span id="collection-kind" class="collection-kind"></span>
+                    <h2 id="collection-title">-</h2>
+                    <p id="collection-meta" class="collection-meta"></p>
+                </div>
+            </header>
+            <div class="collection-actions" id="collection-actions"></div>
+            <div class="song-list collection-songs" id="collection-songs"></div>
+            <div class="grid-container" id="collection-albums"></div>
         </div>
 
         <div id="settings-page" class="page">
@@ -213,6 +385,16 @@
                                     </span>
                                 </div>
                                 <label class="setting-row">
+                                    <span class="setting-text"><strong data-i18n="settings.speed">Lejátszási sebesség</strong><small data-i18n="settings.speed.desc">A dalok lassabban vagy gyorsabban szólalnak meg.</small></span>
+                                    <select id="speed-setting" class="settings-select">
+                                        <option value="0.75">0.75×</option>
+                                        <option value="1" selected>1×</option>
+                                        <option value="1.25">1.25×</option>
+                                        <option value="1.5">1.5×</option>
+                                        <option value="2">2×</option>
+                                    </select>
+                                </label>
+                                <label class="setting-row">
                                     <span class="setting-text"><strong data-i18n="settings.normalization">Hangerő-normalizálás</strong><small data-i18n="settings.normalization.desc">Kiegyenlíti a dalok közötti hangerőkülönbséget.</small></span>
                                     <span class="switch"><input type="checkbox" id="normalization-setting"><span class="switch-slider"></span></span>
                                 </label>
@@ -265,6 +447,103 @@
                         <p id="settings-status" role="status" aria-live="polite"></p>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <div id="profile-page" class="page">
+            <div id="profile-guest" class="profile-guest" hidden>
+                <div class="profile-guest-icon" aria-hidden="true">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+                </div>
+                <h2 data-i18n="profile.loginTitle">Jelentkezz be a profilodhoz</h2>
+                <p data-i18n="profile.loginText">A statisztikák, a feltöltéseid és a kedvenceid bejelentkezés után jelennek meg.</p>
+                <button type="button" class="profile-btn primary" onclick="navigateToAuth()" data-i18n="account.login">Bejelentkezés / Regisztráció</button>
+            </div>
+
+            <div id="profile-content" hidden>
+                <header class="profile-hero">
+                    <div class="profile-avatar" id="profile-avatar" aria-hidden="true">?</div>
+                    <div class="profile-identity">
+                        <div class="profile-name-row">
+                            <h2 id="profile-username">-</h2>
+                            <span class="profile-badge" id="profile-admin-badge" hidden data-i18n="profile.admin">Admin</span>
+                            <span class="profile-badge profile-public-badge" id="profile-public-badge" hidden data-i18n="profile.publicView">Nyilvános profil</span>
+                        </div>
+                        <p class="profile-meta" id="profile-meta"></p>
+                        <p class="profile-bio" id="profile-bio"></p>
+                    </div>
+                    <div class="profile-hero-actions">
+                        <button type="button" class="profile-btn" id="copy-profile-link-btn" data-i18n="profile.copyLink">Profil link másolása</button>
+                        <button type="button" class="profile-btn" id="download-recap-btn" data-i18n="recap.download">Wrapped kártya</button>
+                        <button type="button" class="profile-btn" id="change-password-btn" data-i18n="password.change">Jelszó módosítása</button>
+                        <button type="button" class="profile-btn" id="edit-bio-btn" data-i18n="profile.editBio">Bemutatkozás szerkesztése</button>
+                    </div>
+                </header>
+
+                <div class="profile-stats" id="profile-stats"></div>
+
+                <div class="profile-columns">
+                    <section class="profile-card">
+                        <header class="profile-card-head">
+                            <h3 data-i18n="profile.activity">Hallgatási aktivitás</h3>
+                            <span class="profile-card-hint" id="profile-activity-total"></span>
+                        </header>
+                        <div class="profile-chart" id="profile-chart"></div>
+                    </section>
+                    <section class="profile-card">
+                        <header class="profile-card-head">
+                            <h3 data-i18n="profile.topArtists">Top előadók</h3>
+                        </header>
+                        <ol class="profile-rank" id="profile-top-artists"></ol>
+                    </section>
+                </div>
+
+                <div class="profile-columns">
+                    <section class="profile-card">
+                        <header class="profile-card-head">
+                            <h3 data-i18n="profile.topSongs">Top dalok</h3>
+                        </header>
+                        <ol class="profile-rank" id="profile-top-songs"></ol>
+                    </section>
+                    <section class="profile-card">
+                        <header class="profile-card-head">
+                            <h3 data-i18n="profile.recent">Legutóbbi hallgatások</h3>
+                        </header>
+                        <div class="profile-list" id="profile-recent"></div>
+                    </section>
+                </div>
+
+                <section class="profile-card">
+                    <header class="profile-card-head">
+                        <h3 id="profile-uploads-title" data-i18n="profile.uploads">Feltöltött dalaim</h3>
+                        <span class="profile-card-hint" id="profile-uploads-count"></span>
+                    </header>
+                    <div class="profile-list" id="profile-uploads"></div>
+                </section>
+
+                <section class="profile-card">
+                    <header class="profile-card-head">
+                        <h3 id="profile-likes-title" data-i18n="profile.liked">Kedvenc dalaim</h3>
+                        <span class="profile-card-hint" id="profile-likes-count"></span>
+                    </header>
+                    <div class="profile-list" id="profile-likes"></div>
+                </section>
+
+                <section class="profile-card">
+                    <header class="profile-card-head">
+                        <h3 id="profile-playlists-title" data-i18n="profile.playlists">Lejátszási listáim</h3>
+                    </header>
+                    <div class="profile-chips" id="profile-playlists"></div>
+                </section>
+
+                <section class="profile-card admin-card" id="profile-admin-card" hidden>
+                    <header class="profile-card-head">
+                        <h3 data-i18n="admin.title">Moderáció</h3>
+                        <span class="profile-card-hint" id="profile-admin-count"></span>
+                    </header>
+                    <p class="profile-card-note" data-i18n="admin.desc">Minden feltöltött dal áttekintése és eltávolítása.</p>
+                    <div class="profile-list" id="profile-admin-songs"></div>
+                </section>
             </div>
         </div>
 
@@ -357,6 +636,7 @@
                     <div id="lyrics-panel" class="player-panel lyrics-panel" role="tabpanel" aria-labelledby="lyrics-tab" hidden>
                         <div class="lyrics-toolbar">
                             <span id="lyrics-status" data-i18n="lyrics.none">Nincs betöltött dalszöveg</span>
+                            <button type="button" class="lyrics-fullscreen-btn" id="lyrics-fullscreen-btn" data-i18n="lyrics.fullscreen">Teljes képernyő</button>
                             <label class="lyrics-upload-btn">
                                 <input type="file" id="lyrics-file-input" accept=".lrc,text/plain">
                                 <span data-i18n="lyrics.load">LRC betöltése</span>
@@ -365,6 +645,18 @@
                         <div class="lyrics-list" id="lyrics-container" aria-live="polite"></div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="bio-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal-btn" id="close-bio-modal">&times;</span>
+            <h3 data-i18n="profile.editBio">Bemutatkozás szerkesztése</h3>
+            <textarea id="bio-input" class="bio-input" maxlength="280" placeholder="Írj magadról pár szót..." data-i18n-attr="placeholder:profile.bioPlaceholder"></textarea>
+            <div class="modal-actions">
+                <button id="cancel-bio-btn" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
+                <button id="save-bio-btn" class="modal-btn confirm" data-i18n="profile.saveBio">Mentés</button>
             </div>
         </div>
     </div>
@@ -378,6 +670,38 @@
             <div class="modal-actions">
                 <button id="cancel-playlist-btn" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
                 <button id="save-playlist-btn" class="modal-btn confirm" data-i18n="modal.create">Létrehozás</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="import-playlist-modal" class="modal">
+        <div class="modal-content import-modal-content">
+            <span class="close-modal-btn" id="close-import-playlist">&times;</span>
+            <h3 data-i18n="playlist.importTitle">Lejátszási lista importálása</h3>
+            <p class="import-hint" data-i18n="playlist.importHint">Illeszd be a dalok listáját, vagy tölts fel egy exportált CSV, M3U vagy JSON fájlt. A meglévő dalokat párosítjuk a könyvtáraddal.</p>
+
+            <div id="import-playlist-form">
+                <div class="input-group">
+                    <label for="import-playlist-name" data-i18n="playlist.importName">Lista neve</label>
+                    <input type="text" id="import-playlist-name" maxlength="60" placeholder="Importált lista" data-i18n-attr="placeholder:playlist.importNamePlaceholder">
+                </div>
+                <div class="input-group">
+                    <label for="import-playlist-text" data-i18n="playlist.importTracks">Dalok (Előadó - Cím)</label>
+                    <textarea id="import-playlist-text" rows="7" placeholder="Fleshwater - Woohoo&#10;Queens Of The Stone Age - No One Knows" data-i18n-attr="placeholder:playlist.importPlaceholder"></textarea>
+                </div>
+                <div class="input-group">
+                    <label for="import-playlist-file" data-i18n="playlist.importFile">Vagy válassz exportfájlt</label>
+                    <input type="file" id="import-playlist-file" accept=".csv,.m3u,.m3u8,.txt,.json,text/csv,text/plain,application/json">
+                </div>
+                <div class="import-preview" id="import-preview" hidden></div>
+                <p class="import-rights" data-i18n="playlist.importRights">Csak olyan fájlt tölts fel, amelyhez jogosultságod van. Az importálás nem tölt le zenét külső szolgáltatásokból.</p>
+            </div>
+
+            <div class="import-result" id="import-playlist-result" hidden></div>
+
+            <div class="modal-actions">
+                <button id="cancel-import-playlist" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
+                <button id="run-import-playlist" class="modal-btn confirm" data-i18n="playlist.importRun">Importálás</button>
             </div>
         </div>
     </div>
@@ -405,7 +729,11 @@
 
             <div class="input-group">
                 <label for="song-file-input" data-i18n="modal.audioFile">Audio files (MP3, WAV...)</label>
-                <input type="file" id="song-file-input" accept="audio/*">
+                <input type="file" id="song-file-input" accept="audio/*" multiple>
+                <div class="upload-status" id="upload-status" hidden>
+                    <progress id="upload-progress" max="100" value="0"></progress>
+                    <span id="upload-status-text"></span>
+                </div>
             </div>
 
             <div class="input-group">
@@ -439,6 +767,18 @@
             </svg>
             <span data-i18n="action.addToPlaylist">Hozzáadás lejátszási listához</span>
         </button>
+        <button class="context-menu-item" id="ctx-view-artist" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13M9 9l12-2"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span data-i18n="action.viewArtist">Előadó összes dala</span>
+        </button>
+        <button class="context-menu-item" id="ctx-view-uploader" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+            <span data-i18n="action.viewUploader">Feltöltő profilja</span>
+        </button>
+        <button class="context-menu-item" id="ctx-edit-song">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+            <span data-i18n="action.editSong">Dal szerkesztése</span>
+        </button>
         <button class="context-menu-item" id="ctx-play-next">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
@@ -455,9 +795,81 @@
         </button>
     </div>
 
+    <div id="song-edit-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal-btn" id="close-song-edit">&times;</span>
+            <h3 data-i18n="song.edit">Dal szerkesztése</h3>
+            <div class="input-group">
+                <label for="edit-song-title" data-i18n="modal.songName">Dal címe</label>
+                <input type="text" id="edit-song-title" maxlength="200">
+            </div>
+            <div class="input-group">
+                <label for="edit-song-artist" data-i18n="modal.songArtist">Előadó</label>
+                <input type="text" id="edit-song-artist" maxlength="200">
+            </div>
+            <div class="input-group">
+                <label for="edit-song-album" data-i18n="song.album">Album</label>
+                <select id="edit-song-album"></select>
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-song-edit" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
+                <button id="save-song-edit" class="modal-btn confirm" data-i18n="profile.saveBio">Mentés</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="album-edit-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal-btn" id="close-album-edit">&times;</span>
+            <h3 data-i18n="album.edit">Album szerkesztése</h3>
+            <div class="input-group">
+                <label for="edit-album-title" data-i18n="album.title">Album címe</label>
+                <input type="text" id="edit-album-title" maxlength="200">
+            </div>
+            <div class="input-group">
+                <label for="edit-album-artist" data-i18n="album.artist">Előadó</label>
+                <input type="text" id="edit-album-artist" maxlength="200">
+            </div>
+            <div class="input-group">
+                <label for="edit-album-year" data-i18n="album.year">Megjelenés éve</label>
+                <input type="number" id="edit-album-year" min="1900" max="2100">
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-album-edit" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
+                <button id="save-album-edit" class="modal-btn confirm" data-i18n="profile.saveBio">Mentés</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="password-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal-btn" id="close-password-modal">&times;</span>
+            <h3 data-i18n="password.change">Jelszó módosítása</h3>
+            <div class="input-group">
+                <label for="current-password" data-i18n="password.current">Jelenlegi jelszó</label>
+                <input type="password" id="current-password" autocomplete="current-password">
+            </div>
+            <div class="input-group">
+                <label for="new-password" data-i18n="password.new">Új jelszó</label>
+                <input type="password" id="new-password" autocomplete="new-password" minlength="8">
+            </div>
+            <div class="input-group">
+                <label for="confirm-password" data-i18n="password.confirm">Új jelszó újra</label>
+                <input type="password" id="confirm-password" autocomplete="new-password" minlength="8">
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-password" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
+                <button id="save-password" class="modal-btn confirm" data-i18n="profile.saveBio">Mentés</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast"></div>
 
     <script src="i18n.js"></script>
     <script src="script.js"></script>
+    <script src="profile.js"></script>
+    <script src="v21.js"></script>
+    <script src="import.js"></script>
 </body>
 </html>
