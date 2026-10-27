@@ -3,54 +3,104 @@ const API_BASE_URL = "/api";
 /* ==========================================================================
    API KOMMUNIKÁCIÓ
    ========================================================================== */
-const api = {
-    async getRecents() { return this.fetchData("/songs"); },
-    async getAlbums() { return this.fetchData("/albums"); },
-    async getAlbum(id) { return this.fetchData(`/albums/${id}`); },
-    async search(query) { return this.fetchData(`/search?q=${encodeURIComponent(query)}`); },
-    async getPlaylists() { return this.fetchData("/playlists"); },
-    async createPlaylist(name) { return this.fetchData("/playlists", "POST", { name }); },
-    async deletePlaylist(id) { return this.fetchData(`/playlists/${id}`, 'DELETE'); },
-    async addSongToPlaylist(playlistId, songId) { return this.fetchData(`/playlists/${playlistId}/songs`, 'POST', { songId }); },
-    async removeSongFromPlaylist(playlistId, songId) { return this.fetchData(`/playlists/${playlistId}/songs/${songId}`, 'DELETE'); },
-    
-    async uploadSong(formData) {
-        try {
-            const token = localStorage.getItem('token');
-            const headers = {};
-            if (token) headers['Authorization'] = `Bearer ${token}`;
+async function apiRequest(endpoint, { method = "GET", body } = {}) {
+    const headers = {};
+    const token = localStorage.getItem("token");
+    if (token) headers.Authorization = `Bearer ${token}`;
 
-            const res = await fetch(`${API_BASE_URL}/upload`, {
-                method: 'POST',
-                headers,
-                body: formData
-            });
-
-            if (!res.ok) throw new Error('Upload failed');
-            return await res.json();
-        } catch (err) {
-            console.log('Upload failed: ', err);
-            return null;
-        }
-    },
-    
-    async fetchData(endpoint, method = "GET", body = null) {
-        try {
-            const token = localStorage.getItem('token');
-            const headers = { 'Content-Type': 'application/json' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-
-            const options = { method, headers };
-            if (body) options.body = JSON.stringify(body);
-            
-            const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
-            if (!res.ok) throw new Error("API hálózati hiba");
-            return await res.json();
-        } catch (err) {
-            console.warn("Backend nem érhető el, mock adatok használata.");
-            return null;
-        }
+    let payload;
+    if (body instanceof FormData) {
+        payload = body;
+    } else if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(body);
     }
+
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, { method, headers, body: payload });
+    if (!res.ok) {
+        let message = `HTTP ${res.status}`;
+        try {
+            const data = await res.json();
+            if (data?.error) message = data.error;
+        } catch { /* nincs JSON törzs */ }
+        const error = new Error(message);
+        error.status = res.status;
+        throw error;
+    }
+    if (res.status === 204) return null;
+    return res.json();
+}
+
+async function apiSafe(...args) {
+    try {
+        return await apiRequest(...args);
+    } catch (error) {
+        console.warn(`API ${args[0]}: ${error.status || ''} ${error.message}`);
+        return null;
+    }
+}
+
+function uploadSongWithProgress(formData, onProgress) {
+    return new Promise(resolve => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${API_BASE_URL}/upload`);
+        const token = localStorage.getItem('token');
+        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.upload.onprogress = event => {
+            if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total);
+        };
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try { resolve(JSON.parse(xhr.responseText)); } catch { resolve(null); }
+            } else {
+                console.warn(`Upload failed: HTTP ${xhr.status} ${xhr.responseText}`);
+                resolve(null);
+            }
+        };
+        xhr.onerror = () => resolve(null);
+        xhr.send(formData);
+    });
+}
+
+const api = {
+    getRecents: () => apiSafe("/songs"),
+    getSongs: () => apiSafe("/songs"),
+    getAlbums: () => apiSafe("/albums"),
+    getAlbum: (id) => apiSafe(`/albums/${id}`),
+    getArtists: () => apiSafe("/artists"),
+    getArtist: (name) => apiSafe(`/artists/${encodeURIComponent(name)}`),
+    search: (query) => apiSafe(`/search?q=${encodeURIComponent(query)}`),
+    searchGrouped: (query) => apiSafe(`/search/grouped?q=${encodeURIComponent(query)}`),
+    getPlaylists: () => apiSafe("/playlists"),
+    getPlaylist: (id) => apiSafe(`/playlists/${id}`),
+    createPlaylist: (name, cover) => apiSafe("/playlists", { method: "POST", body: { name, cover } }),
+    importPlaylist: (name, tracks) => apiSafe("/playlists/import", { method: "POST", body: { name, tracks } }),
+    updatePlaylist: (id, body) => apiSafe(`/playlists/${id}`, { method: "PATCH", body }),
+    reorderPlaylist: (id, songIds) => apiSafe(`/playlists/${id}/reorder`, { method: "PATCH", body: { songIds } }),
+    sharePlaylist: (id) => apiSafe(`/playlists/${id}/share`, { method: "POST" }),
+    unsharePlaylist: (id) => apiSafe(`/playlists/${id}/share`, { method: "DELETE" }),
+    getShared: (token) => apiSafe(`/shared/${encodeURIComponent(token)}`),
+    copyShared: (token) => apiSafe(`/shared/${encodeURIComponent(token)}/copy`, { method: "POST" }),
+    deletePlaylist: (id) => apiSafe(`/playlists/${id}`, { method: "DELETE" }),
+    addSongToPlaylist: (playlistId, songId) => apiSafe(`/playlists/${playlistId}/songs`, { method: "POST", body: { songId } }),
+    removeSongFromPlaylist: (playlistId, songId) => apiSafe(`/playlists/${playlistId}/songs/${songId}`, { method: "DELETE" }),
+    uploadSong: (formData, onProgress) => uploadSongWithProgress(formData, onProgress),
+    getFavorites: () => apiSafe("/favorites"),
+    addFavorite: (id) => apiSafe(`/favorites/${id}`, { method: "POST" }),
+    removeFavorite: (id) => apiSafe(`/favorites/${id}`, { method: "DELETE" }),
+    getLyrics: (id) => apiSafe(`/songs/${id}/lyrics`),
+    saveLyrics: (id, lyrics) => apiSafe(`/songs/${id}/lyrics`, { method: "PUT", body: { lyrics } }),
+    trackListen: (payload) => apiSafe("/listen", { method: "POST", body: payload }),
+    updateSong: (id, body) => apiSafe(`/songs/${id}`, { method: "PATCH", body }),
+    deleteSong: (id) => apiSafe(`/songs/${id}`, { method: "DELETE" }),
+    getMe: () => apiRequest("/me"),
+    getHomeProfile: () => apiSafe("/me"),
+    getUsers: () => apiSafe("/users"),
+    getPublicProfile: (username) => apiSafe(`/users/${encodeURIComponent(username)}`),
+    updateBio: (bio) => apiSafe("/me", { method: "PATCH", body: { bio } }),
+    updateAlbum: (id, body) => apiSafe(`/albums/${id}`, { method: "PATCH", body }),
+    changePassword: (currentPassword, newPassword) =>
+        apiSafe("/me/password", { method: "PATCH", body: { currentPassword, newPassword } })
 };
 
 /* ==========================================================================
@@ -69,12 +119,21 @@ const state = {
     crossfadeMs: 2500,
     isTransitioning: false,
     normalizeAudio: true,
-    mobileQueueSwipe: true
+    mobileQueueSwipe: true,
+    playbackRate: 1,
+    favoriteIds: new Set(),
+    favoriteSongs: [],
+    me: null
 };
 
 let userPlaylists = [];
 let selectedContextSong = null;
 let draggedQueueIndex = null;
+let homeSongs = [];
+let homeAlbums = [];
+let homeArtists = [];
+let homeRecent = [];
+let homeUsers = [];
 
 const audio = document.getElementById("audio-player");
 const progressBar = document.getElementById("progress-bar");
@@ -82,6 +141,33 @@ const currentTimeEl = document.getElementById("current-time");
 const totalDurationEl = document.getElementById("total-duration");
 const playBtn = document.getElementById("btn-play");
 const playIcon = document.getElementById("play-icon");
+
+const DEFAULT_COVER = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#1e293b"/><text x="60" y="76" font-size="52" text-anchor="middle" fill="#38bdf8" font-family="sans-serif">♪</text></svg>'
+);
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[character]));
+}
+
+function durationLabel(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return formatTime(value);
+    if (typeof value === 'string' && /^\d+$/.test(value)) return formatTime(Number(value));
+    if (typeof value === 'string' && value.includes(':')) return value;
+    return '--:--';
+}
+
+function coverUrl(item) {
+    return item?.cover || DEFAULT_COVER;
+}
+
+function renderEmpty(containerId, key) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = `<div class="empty-state">${escapeHtml(t(key))}</div>`;
+}
 
 /* ==========================================================================
    ZENE HOSSZ LERENDEZÉS ÉS UTILITY-K
@@ -112,8 +198,8 @@ function getAudioDuration(url) {
    ALAP ZENELEJÁTSZÁSI MECHANIKÁK
    ========================================================================== */
 function setTrackSource(track) {
-    const src = track.url || "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
-    audio.crossOrigin = isSameOrigin(src) ? 'anonymous' : null;
+    const src = track.url || "";
+    audio.crossOrigin = src && isSameOrigin(src) ? 'anonymous' : null;
     audio.src = src;
 }
 
@@ -140,6 +226,7 @@ async function playTrack(track, queue = [], options = {}) {
     }
 
     state.currentTrack = track;
+    startListenSession(track);
     
     if (queue.length > 0) {
         state.queue = [...queue];
@@ -249,34 +336,58 @@ function updatePlayerUI(track) {
     document.querySelector('.now-playing-btn').hidden = false;
     setPlain(document.getElementById("mini-title"), track.title);
     setPlain(document.getElementById("mini-artist"), track.artist);
-    document.getElementById("mini-cover").src = track.cover || "";
+    document.getElementById("mini-cover").src = coverUrl(track);
 
     setPlain(document.getElementById("player-title"), track.title);
-    setPlain(document.getElementById("player-artist"), track.artist);
-    setPlain(document.getElementById("player-album"), track.album || "");
-    document.getElementById("player-cover").src = track.cover || "";
+    const playerArtist = document.getElementById("player-artist");
+    setPlain(playerArtist, track.artist || "");
+    playerArtist.classList.toggle("artist-link", Boolean(track.artist));
+    playerArtist.tabIndex = track.artist ? 0 : -1;
+    playerArtist.setAttribute('role', track.artist ? 'link' : 'presentation');
+    if (track.artist) playerArtist.dataset.artist = track.artist;
+    else delete playerArtist.dataset.artist;
+
+    const playerAlbum = document.getElementById("player-album");
+    setPlain(playerAlbum, track.album || "");
+    const albumLinked = Boolean(track.album && track.album_id);
+    playerAlbum.classList.toggle("artist-link", albumLinked);
+    playerAlbum.tabIndex = albumLinked ? 0 : -1;
+    playerAlbum.setAttribute('role', albumLinked ? 'link' : 'presentation');
+    if (albumLinked) playerAlbum.dataset.albumId = String(track.album_id);
+    else delete playerAlbum.dataset.albumId;
+    document.getElementById("player-cover").src = coverUrl(track);
 
     playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
 }
 
-function renderGrid(items, containerId, onClick) {
+function renderGrid(items, containerId, onClick, { contextMenu = true, linkArtist = false } = {}) {
     const container = document.getElementById(containerId);
     if(!container) return;
     
-    container.innerHTML = items.map((item, index) => `
+    container.innerHTML = items.map((item, index) => {
+        const artistText = item.artist || t('common.album');
+        const subtitle = item.artist
+            ? (linkArtist
+                ? `<span class="card-artist artist-link" data-artist="${escapeHtml(item.artist)}" role="link" tabindex="0">${escapeHtml(item.artist)}</span>`
+                : escapeHtml(item.artist))
+            : escapeHtml(artistText);
+        return `
         <div class="card" data-index="${index}">
-            <img class="card-cover" src="${item.cover || ''}" alt="">
-            <div class="card-title">${item.title || item.name}</div>
-            <div class="card-subtitle"${item.artist ? '' : ' data-i18n="common.album"'}>${item.artist || t('common.album')}</div>
+            <img class="card-cover" src="${escapeHtml(coverUrl(item))}" alt="">
+            <div class="card-title">${escapeHtml(item.title || item.name || '')}</div>
+            <div class="card-subtitle"${item.artist ? '' : ' data-i18n="common.album"'}>${subtitle}</div>
         </div>
-    `).join("");
+    `;
+    }).join("");
 
     if (onClick) {
         container.querySelectorAll(".card").forEach((card, idx) => {
             card.addEventListener("click", () => onClick(items[idx]));
-            card.addEventListener("contextmenu", (e) => {
-                if(items[idx].title) showContextMenu(e, items[idx]);
-            });
+            if (contextMenu) {
+                card.addEventListener("contextmenu", (e) => {
+                    if(items[idx].title) showContextMenu(e, items[idx]);
+                });
+            }
         });
     }
 }
@@ -288,21 +399,21 @@ function renderSongList(songs, containerId) {
     container.innerHTML = songs.map((song, index) => `
         <div class="song-item" data-index="${index}">
             <div class="song-item-left">
-                <img class="song-cover" src="${song.cover || 'https://picsum.photos/seed/' + (song.id || index) + '/100'}" alt="">
+                <img class="song-cover" src="${escapeHtml(coverUrl(song))}" alt="">
                 <div class="song-details">
-                    <span class="song-name">${song.title}</span>
-                    <span class="song-artist">${song.artist}</span>
+                    <span class="song-name">${escapeHtml(song.title)}</span>
+                    <span class="song-artist${song.artist ? ' artist-link' : ''}"${song.artist ? ` data-artist="${escapeHtml(song.artist)}" role="link" tabindex="0"` : ''}>${escapeHtml(song.artist || '')}</span>
                 </div>
             </div>
             <div class="song-item-right">
-                <span class="song-duration" data-id="${song.id}">${song.duration || '--:--'}</span>
+                <span class="song-duration" data-id="${song.id}">${durationLabel(song.duration)}</span>
             </div>
         </div>
     `).join("");
 
-    // Hossz lekérése dinamikusan
+    // Hossz lekérése dinamikusan, ha a feltöltés óta nincs eltárolva
     songs.forEach(async (song) => {
-        if (!song.duration || song.duration === "00:00" || song.duration === "--:--") {
+        if (!song.duration) {
             const dur = await getAudioDuration(song.url);
             song.duration = dur;
             const el = container.querySelector(`.song-duration[data-id="${song.id}"]`);
@@ -334,22 +445,22 @@ function renderQueue() {
         <div class="queue-item ${idx === state.currentIndex ? 'active' : ''}" data-index="${idx}" draggable="true" tabindex="0">
             <div class="queue-item-left">
                 <span class="queue-grip" aria-hidden="true">⠿</span>
-                <img class="queue-cover" src="${song.cover || ''}" alt="" draggable="false">
+                <img class="queue-cover" src="${escapeHtml(coverUrl(song))}" alt="" draggable="false">
                 <div class="song-details">
-                    <span class="song-name">${song.title}</span>
-                    <span class="song-artist">${song.artist}</span>
+                    <span class="song-name">${escapeHtml(song.title)}</span>
+                    <span class="song-artist${song.artist ? ' artist-link' : ''}"${song.artist ? ` data-artist="${escapeHtml(song.artist)}" role="link" tabindex="0"` : ''}>${escapeHtml(song.artist || '')}</span>
                 </div>
             </div>
             <div class="queue-item-right">
-                <span class="queue-duration" data-index="${idx}">${song.duration || '--:--'}</span>
+                <span class="queue-duration" data-index="${idx}">${durationLabel(song.duration)}</span>
             </div>
         </div>
     `).join("");
 
     // Valós időtartam dinamikus betöltése a queue elemeinek
     state.queue.forEach(async (song, idx) => {
-        if (!song.duration || song.duration === "00:00" || song.duration === "--:--") {
-            const dur = await getAudioDuration(song.url || "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3");
+        if (!song.duration) {
+            const dur = await getAudioDuration(song.url);
             song.duration = dur;
             const el = queueContainer.querySelector(`.queue-duration[data-index="${idx}"]`);
             if (el) el.innerText = dur;
@@ -482,11 +593,226 @@ function moveQueueItem(fromIndex, toIndex) {
 }
 
 async function loadHomePageData() {
-    const recents = await api.getRecents() || getMockSongs();
-    const albums = await api.getAlbums() || getMockAlbums();
+    const token = localStorage.getItem("token");
+    const [songs, albums, artists, users, profile] = await Promise.all([
+        api.getSongs(),
+        api.getAlbums(),
+        api.getArtists(),
+        api.getUsers(),
+        token ? api.getHomeProfile() : Promise.resolve(null)
+    ]);
 
-    renderGrid(recents, "recents-grid", (item) => playTrack(item, recents));
-    renderGrid(albums, "albums-grid", (album) => playAlbum(album));
+    homeSongs = songs || [];
+    homeAlbums = albums || [];
+    homeArtists = artists || [];
+    homeUsers = users || [];
+    homeRecent = profile?.recent_listens?.length ? profile.recent_listens : homeSongs;
+
+    renderHomeHero(profile);
+    renderQuickPicks(buildHomeQuickPicks(profile), "home-quick-grid");
+
+    if (songs === null) {
+        renderEmpty("recents-grid", "error.load");
+        showToast(t('error.load'));
+    } else if (!homeRecent.length) {
+        renderEmpty("recents-grid", "home.empty");
+    } else {
+        renderGrid(homeRecent.slice(0, 14), "recents-grid", (item) => {
+            navigateToPage("player-page");
+            playTrack(item, homeRecent);
+        }, { linkArtist: true });
+    }
+
+    if (albums === null) {
+        renderEmpty("albums-grid", "error.load");
+    } else if (!albums.length) {
+        renderEmpty("albums-grid", "home.emptyAlbums");
+    } else {
+        renderGrid(albums.slice(0, 14), "albums-grid", (album) => openAlbum(album.id), { contextMenu: false, linkArtist: true });
+    }
+
+    if (artists === null) {
+        renderEmpty("home-artists", "error.load");
+    } else if (!artists.length) {
+        renderEmpty("home-artists", "home.emptyArtists");
+    } else {
+        renderGrid(artists.slice(0, 14).map(artist => ({
+            title: artist.name,
+            artist: t('home.artistSongCount', { count: artist.song_count }),
+            cover: artist.cover,
+            name: artist.name
+        })), "home-artists", (artist) => openArtist(artist.name), { contextMenu: false });
+    }
+
+    renderHomePlaylists(profile);
+    renderHomeCommunity(homeUsers);
+    setupHomeFilters();
+}
+
+function renderHomeCommunity(users) {
+    const container = document.getElementById('home-community');
+    if (!container) return;
+
+    const ownName = localStorage.getItem('username')?.toLowerCase();
+    const others = users.filter(user => user.username.toLowerCase() !== ownName);
+    const visible = (others.length ? others : users).slice(0, 8);
+
+    if (!visible.length) {
+        renderEmpty('home-community', 'home.emptyCommunity');
+        return;
+    }
+
+    container.innerHTML = visible.map(user => `
+        <button class="community-card" type="button" data-username="${escapeHtml(user.username)}">
+            <span class="community-avatar">
+                ${user.cover
+                    ? `<img src="${escapeHtml(user.cover)}" alt="" loading="lazy">`
+                    : `<span>${escapeHtml(initialsFor(user.username))}</span>`}
+            </span>
+            <span class="community-info">
+                <span class="community-name">
+                    ${escapeHtml(user.username)}
+                    ${user.is_admin ? `<span class="community-badge">${escapeHtml(t('profile.admin'))}</span>` : ''}
+                </span>
+                <span class="community-meta">${escapeHtml(t('home.communityMeta', {
+                    uploads: user.uploads,
+                    playlists: user.playlists
+                }))}</span>
+                ${user.bio ? `<span class="community-bio">${escapeHtml(user.bio)}</span>` : ''}
+            </span>
+        </button>
+    `).join("");
+
+    container.querySelectorAll('.community-card').forEach(card => {
+        card.addEventListener('click', () => viewUploader(card.dataset.username));
+    });
+}
+
+function buildHomeQuickPicks(profile) {
+    const pool = [
+        ...(profile?.top_songs || []),
+        ...homeRecent,
+        ...(profile?.recent_listens || []),
+        ...homeSongs
+    ];
+    const seen = new Set();
+    return pool.filter(song => {
+        const key = song?.id ?? `${song?.title}|${song?.artist}`;
+        if (!song?.title || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).slice(0, 8);
+}
+
+function renderHomeHero(profile) {
+    const title = document.getElementById('home-hero-title');
+    const subtitle = document.getElementById('home-hero-subtitle');
+    if (!title || !subtitle) return;
+
+    const featured = homeRecent[0] || homeSongs[0];
+    const username = profile?.user?.username;
+    title.textContent = username ? t('home.greeting', { name: username }) : t('home.welcome');
+    subtitle.textContent = profile?.recent_listens?.length
+        ? t('home.heroSubtitleSong', { title: featured.title, artist: featured.artist || t('common.album') })
+        : featured
+            ? t('home.heroSubtitleFeatured', { title: featured.title, artist: featured.artist || t('common.album') })
+            : t('home.heroSubtitle');
+
+    const art = document.getElementById('home-hero-art');
+    if (!art) return;
+    const artItems = [homeAlbums[0], homeRecent[0], homeSongs[0]].filter(Boolean);
+    art.innerHTML = artItems.slice(0, 3).map((item, index) => `
+        <div class="hero-art-card hero-art-${index}">
+            <img src="${escapeHtml(coverUrl(item))}" alt="">
+        </div>
+    `).join("");
+}
+
+function renderQuickPicks(songs, containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    if (!songs.length) {
+        renderEmpty(containerId, 'home.empty');
+        return;
+    }
+
+    container.innerHTML = songs.map((song, index) => `
+        <div class="quick-pick" role="button" tabindex="0" data-index="${index}">
+            <span class="quick-pick-cover-wrap">
+                <img class="quick-pick-cover" src="${escapeHtml(coverUrl(song))}" alt="">
+                <span class="quick-pick-play">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                </span>
+            </span>
+            <span class="quick-pick-info">
+                <span class="quick-pick-title">${escapeHtml(song.title)}</span>
+                <span class="quick-pick-artist${song.artist ? ' artist-link' : ''}"${song.artist ? ` data-artist="${escapeHtml(song.artist)}" role="link" tabindex="0"` : ''}>${escapeHtml(song.artist || t('common.album'))}</span>
+            </span>
+            ${song.duration ? `<span class="quick-pick-duration">${escapeHtml(durationLabel(song.duration))}</span>` : ''}
+        </div>
+    `).join("");
+
+    container.querySelectorAll('.quick-pick').forEach((button, index) => {
+        const play = () => {
+            navigateToPage('player-page');
+            playTrack(songs[index], songs);
+            showToast(t('toast.playing', { title: songs[index].title }));
+        };
+        button.addEventListener('click', play);
+        button.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            play();
+        });
+        button.addEventListener('contextmenu', event => showContextMenu(event, songs[index]));
+    });
+}
+
+function renderHomePlaylists(profile) {
+    const section = document.getElementById('home-playlists-section');
+    const chip = document.querySelector('[data-home-filter="playlists"]');
+    const loggedIn = Boolean(localStorage.getItem('token'));
+    if (!section || !chip) return;
+
+    section.hidden = !loggedIn;
+    chip.hidden = !loggedIn;
+    if (!loggedIn) return;
+
+    const playlists = profile?.playlists || [];
+    if (!playlists.length) {
+        renderEmpty('home-playlists', 'profile.emptyPlaylists');
+        return;
+    }
+
+    renderGrid(playlists.slice(0, 14).map(playlist => ({
+        title: playlist.name,
+        artist: t('playlist.songs', { count: playlist.song_count || 0 }),
+        cover: playlist.cover,
+        id: playlist.id
+    })), 'home-playlists', playlist => openPlaylist(playlist.id), { contextMenu: false });
+}
+
+function setupHomeFilters() {
+    const chips = [...document.querySelectorAll('[data-home-filter]')];
+    chips.forEach(chip => {
+        chip.onclick = () => {
+            chips.forEach(item => item.classList.toggle('active', item === chip));
+            const filter = chip.dataset.homeFilter;
+            document.querySelectorAll('[data-home-section]').forEach(section => {
+                section.hidden = filter !== 'all' && section.dataset.homeSection !== filter;
+            });
+        };
+    });
+}
+
+function playHomeQueue(queue) {
+    if (!queue?.length) {
+        showToast(t('home.empty'));
+        return;
+    }
+    navigateToPage('player-page');
+    playTrack(queue[0], queue);
+    showToast(t('toast.playing', { title: queue[0].title }));
 }
 
 /* ==========================================================================
@@ -504,27 +830,7 @@ function setupContextMenu() {
     document.getElementById("ctx-add-favorite")?.addEventListener("click", async (e) => {
         e.stopPropagation();
         if (selectedContextSong) {
-            let favList = userPlaylists.find(p => p.name === "Favorites");
-            if (!favList) {
-                favList = await createNewPlaylist('Favorites');
-            }
-
-            if (favList) {
-                const isLiked = favList.songs && favList.songs.some(s => s.id === selectedContextSong.id);
-
-                if (isLiked) {
-                    // Eltávolítás a kedvencek közül
-                    await api.removeSongFromPlaylist(favList.id, selectedContextSong.id);
-                    showToast(t('toast.favRemoved', { title: selectedContextSong.title }));
-                } else {
-                    // Hozzáadás a kedvencekhez
-                    await api.addSongToPlaylist(favList.id, selectedContextSong.id);
-                    showToast(t('toast.favAdded', { title: selectedContextSong.title }));
-                }
-
-                await loadPlaylistsData();
-                updateLikeButtonUI();
-            }
+            await toggleFavorite(selectedContextSong);
         }
         hideContextMenu();
     });
@@ -571,6 +877,24 @@ function setupContextMenu() {
         hideContextMenu();
     });
 
+    document.getElementById("ctx-view-uploader")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (selectedContextSong?.uploader) viewUploader(selectedContextSong.uploader);
+        hideContextMenu();
+    });
+
+    document.getElementById("ctx-view-artist")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (selectedContextSong?.artist) openArtist(selectedContextSong.artist);
+        hideContextMenu();
+    });
+
+    document.getElementById("ctx-edit-song")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (selectedContextSong) openSongEdit(selectedContextSong);
+        hideContextMenu();
+    });
+
     document.getElementById("ctx-remove-queue")?.addEventListener("click", (e) => {
         e.stopPropagation();
         if (selectedContextSong) {
@@ -597,14 +921,22 @@ function showContextMenu(e, song) {
 
     const favBtn = document.getElementById("ctx-add-favorite");
     if (favBtn) {
-        const favList = userPlaylists.find(p => p.name === "Favorites");
-        const isLiked = favList && favList.songs && favList.songs.some(s => s.id === song.id);
+        const isLiked = state.favoriteIds.has(song.id);
         const labelSpan = favBtn.querySelector("span");
 
         if (labelSpan) {
             setText(labelSpan, isLiked ? 'action.removeFavorite' : 'action.addFavorite');
         }
     }
+
+    const uploaderBtn = document.getElementById("ctx-view-uploader");
+    if (uploaderBtn) uploaderBtn.hidden = !song.uploader;
+
+    const artistBtn = document.getElementById("ctx-view-artist");
+    if (artistBtn) artistBtn.hidden = !song.artist;
+
+    const editBtn = document.getElementById("ctx-edit-song");
+    if (editBtn) editBtn.hidden = !localStorage.getItem('token');
 
     const removeQueueBtn = document.getElementById("ctx-remove-queue");
     if (removeQueueBtn) {
@@ -620,10 +952,11 @@ function showContextMenu(e, song) {
     }
 
     // 3. Pozicionálás a képernyőn
+    contextMenu.classList.add("show");
     const mouseX = e.clientX;
     const mouseY = e.clientY;
-    const menuWidth = 220;
-    const menuHeight = 160;
+    const menuWidth = contextMenu.offsetWidth || 220;
+    const menuHeight = contextMenu.offsetHeight || 260;
     let posX = mouseX;
     let posY = mouseY;
 
@@ -632,7 +965,6 @@ function showContextMenu(e, song) {
 
     contextMenu.style.left = `${posX}px`;
     contextMenu.style.top = `${posY}px`;
-    contextMenu.classList.add("show");
 }
 
 function hideContextMenu() {
@@ -652,16 +984,16 @@ window.loadPlaylistsData = async function() {
 
     container.innerHTML = userPlaylists.map(p => `
         <div class="playlist-card" data-id="${p.id}">
-            <button class="playlist-delete-btn" data-id="${p.id}" title="${t('playlist.delete')}" data-i18n-attr="title:playlist.delete">
+            <button class="playlist-delete-btn" data-id="${p.id}" title="${escapeHtml(t('playlist.delete'))}" data-i18n-attr="title:playlist.delete">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
                 </svg>
             </button>
             <div class="playlist-cover-box">
-                ${p.cover ? `<img class="playlist-cover-img" src="${p.cover}" alt="${p.name}">` : ''}
+                ${p.cover ? `<img class="playlist-cover-img" src="${escapeHtml(p.cover)}" alt="${escapeHtml(p.name)}">` : ''}
             </div>
-            <div class="playlist-title">${p.name}</div>
+            <div class="playlist-title">${escapeHtml(p.name)}</div>
             <div class="playlist-count" data-i18n="playlist.songs" data-i18n-args='{"count":${p.songs ? p.songs.length : (p.songCount || 0)}}'>${t('playlist.songs', { count: p.songs ? p.songs.length : (p.songCount || 0) })}</div>
         </div>
     `).join("");
@@ -669,14 +1001,7 @@ window.loadPlaylistsData = async function() {
     container.querySelectorAll(".playlist-card").forEach(card => {
         card.addEventListener("click", () => {
             const id = Number(card.getAttribute("data-id"));
-            const playlist = userPlaylists.find(p => p.id === id);
-            if (playlist && playlist.songs && playlist.songs.length > 0) {
-                navigateToPage("player-page");
-                playTrack(playlist.songs[0], playlist.songs);
-                showToast(t('toast.playlistPlaying', { name: playlist.name }));
-            } else {
-                showToast(t('toast.playlistEmpty'));
-            }
+            openPlaylist(id);
         });
     });
 
@@ -691,7 +1016,7 @@ window.loadPlaylistsData = async function() {
 
 async function createNewPlaylist(name, cover = "") {
     if (!name || !name.trim()) return;
-    const result = await api.createPlaylist(name.trim());
+    const result = await api.createPlaylist(name.trim(), cover.trim());
     if (!result) {
         showToast(t('toast.playlistCreateFailed'));
         return null;
@@ -704,6 +1029,7 @@ async function createNewPlaylist(name, cover = "") {
 async function deletePlaylist(id) {
     const playlist = userPlaylists.find(p => p.id === id);
     if (!playlist) return;
+    if (!window.confirm(t('playlist.deleteConfirm'))) return;
 
     const result = await api.deletePlaylist(playlist.id);
     if (!result){
@@ -717,33 +1043,50 @@ async function deletePlaylist(id) {
 function updateLikeButtonUI() {
     const likeBtn = document.getElementById("btn-like");
     if (!likeBtn || !state.currentTrack) return;
+    likeBtn.classList.toggle("liked", state.favoriteIds.has(state.currentTrack.id));
+}
 
-    const favList = userPlaylists.find(p => p.name === "Favorites");
-    const isLiked = favList && favList.songs && favList.songs.some(s => s.id === state.currentTrack.id);
-    likeBtn.classList.toggle("liked", isLiked);
+async function loadFavoriteSongs() {
+    if (!localStorage.getItem('token')) return;
+    const songs = await api.getFavorites();
+    if (songs === null) return;
+    state.favoriteSongs = songs;
+    state.favoriteIds = new Set(songs.map(song => song.id));
+    updateLikeButtonUI();
+}
+
+async function toggleFavorite(song) {
+    if (!song) return;
+    if (!localStorage.getItem('token')) {
+        showToast(t('error.loginRequired'));
+        return;
+    }
+
+    const isLiked = state.favoriteIds.has(song.id);
+    const result = isLiked ? await api.removeFavorite(song.id) : await api.addFavorite(song.id);
+    if (!result) {
+        showToast(t('error.load'));
+        return;
+    }
+
+    if (isLiked) {
+        state.favoriteIds.delete(song.id);
+        state.favoriteSongs = state.favoriteSongs.filter(item => item.id !== song.id);
+    } else {
+        state.favoriteIds.add(song.id);
+        if (!state.favoriteSongs.some(item => item.id === song.id)) state.favoriteSongs.push(song);
+    }
+
+    showToast(t(isLiked ? 'toast.likedRemoved' : 'toast.likedAdded'));
+    updateLikeButtonUI();
+    if (document.getElementById('profile-page')?.classList.contains('active')) {
+        window.loadProfile?.();
+    }
 }
 
 async function toggleLikeCurrentTrack() {
     if (!state.currentTrack) return;
-
-    let favList = userPlaylists.find(p => p.name === "Favorites");
-    if (!favList) {
-        favList = await createNewPlaylist('Favorites');
-        if (!favList) return;
-    }
-    
-    const isLiked = favList.songs && favList.songs.some(s => s.id === state.currentTrack.id);
-
-    if (isLiked) {
-        await api.removeSongFromPlaylist(favList.id, state.currentTrack.id);
-        showToast(t('toast.likedRemoved'));
-    } else {
-        await api.addSongToPlaylist(favList.id, state.currentTrack.id);
-        showToast(t('toast.likedAdded'));
-    }
-
-    await loadPlaylistsData();
-    updateLikeButtonUI();
+    await toggleFavorite(state.currentTrack);
 }
 
 function openAddToPlaylistModal() {
@@ -755,9 +1098,9 @@ function openAddToPlaylistModal() {
     const container = document.getElementById("playlist-select-list");
     if (!modal || !container) return;
 
-    container.innerHTML = userPlaylists.map(p => `
+        container.innerHTML = userPlaylists.map(p => `
         <div class="playlist-select-item" data-id="${p.id}">
-            ${p.name} (${p.songs ? p.songs.length : 0})
+            ${escapeHtml(p.name)} (${p.songs ? p.songs.length : 0})
         </div>
     `).join("");
 
@@ -787,7 +1130,7 @@ function navigateToPage(pageId) {
     const targetPage = document.getElementById(pageId);
     if (!targetPage) return;
     document.querySelectorAll('.page').forEach(page => page.classList.toggle('active', page === targetPage));
-    document.querySelectorAll('#header [data-page]').forEach(button => {
+    document.querySelectorAll('[data-page]').forEach(button => {
         const active = button.dataset.page === pageId;
         button.classList.toggle('active', active);
         if (active) button.setAttribute('aria-current', 'page');
@@ -833,7 +1176,7 @@ function renderLyrics() {
     }
     container.innerHTML = state.lyrics.map((line, index) => `
         <div class="lyric-line" data-index="${index}" data-time="${line.time}">
-            ${line.text}
+            ${escapeHtml(line.text)}
         </div>
     `).join('');
     if (status) setText(status, 'lyrics.synced', { count: state.lyrics.length });
@@ -861,10 +1204,22 @@ function syncLyrics() {
     state.activeLyricIndex = activeIndex;
 }
 
-function loadLyricsForTrack(track) {
+let lyricsRequestId = 0;
+
+async function loadLyricsForTrack(track) {
+    const requestId = ++lyricsRequestId;
     const rawLyrics = track?.lrc || track?.lyrics || track?.syncedLyrics || '';
     state.lyrics = parseLrc(rawLyrics);
     renderLyrics();
+
+    if (!track?.id) return;
+    const result = await api.getLyrics(track.id);
+    if (requestId !== lyricsRequestId || state.currentTrack?.id !== track.id) return;
+    if (result?.lyrics) {
+        track.lyrics = result.lyrics;
+        state.lyrics = parseLrc(result.lyrics);
+        renderLyrics();
+    }
 }
 
 function setupLyricsTools() {
@@ -885,45 +1240,68 @@ function setupLyricsTools() {
         });
     });
 
-    document.getElementById('lyrics-file-input')?.addEventListener('change', event => {
+    const fullscreenBtn = document.getElementById('lyrics-fullscreen-btn');
+    const lyricsPanel = document.getElementById('lyrics-panel');
+    fullscreenBtn?.addEventListener('click', () => {
+        const fullscreen = lyricsPanel?.classList.toggle('lyrics-fullscreen');
+        document.body.classList.toggle('lyrics-fullscreen-open', Boolean(fullscreen));
+        const key = fullscreen ? 'lyrics.exitFullscreen' : 'lyrics.fullscreen';
+        fullscreenBtn.dataset.i18n = key;
+        setText(fullscreenBtn, key);
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && lyricsPanel?.classList.contains('lyrics-fullscreen')) {
+            lyricsPanel.classList.remove('lyrics-fullscreen');
+            document.body.classList.remove('lyrics-fullscreen-open');
+            fullscreenBtn.dataset.i18n = 'lyrics.fullscreen';
+            setText(fullscreenBtn, 'lyrics.fullscreen');
+        }
+    });
+
+    document.getElementById('lyrics-file-input')?.addEventListener('change', async event => {
         const file = event.target.files?.[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            const lrc = String(reader.result || '');
-            if (state.currentTrack) state.currentTrack.lrc = lrc;
-            state.lyrics = parseLrc(lrc);
-            renderLyrics();
-            showToast(t(state.lyrics.length ? 'lyrics.loaded' : 'lyrics.noTimestamps'));
-        };
-        reader.readAsText(file);
+        const lrc = await file.text();
+        if (!state.currentTrack) return;
+
+        state.currentTrack.lrc = lrc;
+        state.currentTrack.lyrics = lrc;
+        state.lyrics = parseLrc(lrc);
+        renderLyrics();
+
+        if (!localStorage.getItem('token')) {
+            showToast(t(state.lyrics.length ? 'lyrics.savedLocal' : 'lyrics.noTimestamps'));
+            return;
+        }
+
+        const saved = await api.saveLyrics(state.currentTrack.id, lrc);
+        if (saved) {
+            showToast(t('lyrics.saved'));
+        } else {
+            showToast(t('lyrics.saveFailed'));
+        }
     });
 }
 
-function getMockSongs() {
-    return [
-        { id: 1, title: "Track One", artist: "Artist A", album: "Album X", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", cover: "https://picsum.photos/seed/1/200" },
-        { id: 2, title: "Track Two", artist: "Artist B", album: "Album Y", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3", cover: "https://picsum.photos/seed/2/200" },
-        { id: 3, title: "Track Three", artist: "Artist C", album: "Album Z", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3", cover: "https://picsum.photos/seed/3/200" },
-        { id: 4, title: "Track Four", artist: "Artist D", album: "Album W", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3", cover: "https://picsum.photos/seed/4/200" }
-    ];
-}
+function updateAccountUI() {
+    const loggedIn = Boolean(localStorage.getItem('token'));
+    document.querySelectorAll('[data-auth-only]').forEach(element => {
+        element.hidden = element.dataset.authOnly === 'user' ? !loggedIn : loggedIn;
+    });
 
-function getMockAlbums() {
-    return [
-        { id: 1, name: "Album 1", artist: "Artist A" },
-        { id: 2, name: "Album 2", artist: "Artist B" }
-    ];
+    const username = localStorage.getItem('username');
+    const displayEl = document.getElementById('user-display-name');
+    if (displayEl) {
+        if (username) setPlain(displayEl, username);
+        else setText(displayEl, 'account.guest');
+    }
 }
 
 function toggleAccountMenu(event) {
     event.stopPropagation();
+    updateAccountUI();
     const menu = document.getElementById('account-menu');
     if (menu) menu.classList.toggle('show');
-    
-    const username = localStorage.getItem('username');
-    const displayEl = document.getElementById('user-display-name');
-    if (displayEl) { if (username) setPlain(displayEl, username); else setText(displayEl, 'account.guest'); }
 }
 
 function navigateToAuth() { window.location.href = 'auth.html'; }
@@ -1097,15 +1475,90 @@ function setupDesignSettings() {
     applyDesign();
 }
 
+document.addEventListener('click', event => {
+    const artistTarget = event.target.closest?.('.artist-link[data-artist]');
+    if (artistTarget) {
+        event.preventDefault();
+        event.stopPropagation();
+        openArtist(artistTarget.dataset.artist);
+        return;
+    }
+
+    const albumTarget = event.target.closest?.('.artist-link[data-album-id]');
+    if (albumTarget) {
+        event.preventDefault();
+        event.stopPropagation();
+        openAlbum(Number(albumTarget.dataset.albumId));
+    }
+}, true);
+
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const artistTarget = event.target.closest?.('.artist-link[data-artist]');
+    if (artistTarget) {
+        event.preventDefault();
+        event.stopPropagation();
+        openArtist(artistTarget.dataset.artist);
+        return;
+    }
+    const albumTarget = event.target.closest?.('.artist-link[data-album-id]');
+    if (albumTarget) {
+        event.preventDefault();
+        event.stopPropagation();
+        openAlbum(Number(albumTarget.dataset.albumId));
+    }
+}, true);
+
+document.addEventListener('musik:languagechange', () => {
+    if (document.getElementById('home-page')?.classList.contains('active')) {
+        loadHomePageData();
+    }
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     loadHomePageData();
     setupContextMenu();
+
+    document.getElementById('home-play')?.addEventListener('click', () => {
+        playHomeQueue(homeRecent.length ? homeRecent : homeSongs);
+    });
+
+    document.getElementById('home-shuffle')?.addEventListener('click', () => {
+        const pool = [...(homeRecent.length ? homeRecent : homeSongs)];
+        for (let index = pool.length - 1; index > 0; index--) {
+            const random = Math.floor(Math.random() * (index + 1));
+            [pool[index], pool[random]] = [pool[random], pool[index]];
+        }
+        playHomeQueue(pool);
+    });
+
+    document.getElementById('sidebar-upload')?.addEventListener('click', () => {
+        document.getElementById('add-music-btn')?.click();
+    });
+
+    document.getElementById('sidebar-community')?.addEventListener('click', () => {
+        navigateToPage('home-page');
+        document.querySelector('[data-home-filter="community"]')?.click();
+        document.getElementById('home-community-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    document.getElementById('topbar-search')?.addEventListener('click', () => {
+        setTimeout(() => document.getElementById('search-input')?.focus(), 80);
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
+        event.preventDefault();
+        navigateToPage('search-page');
+        document.getElementById('search-input')?.focus();
+    });
 
     document.querySelectorAll("[data-page]").forEach(btn => {
         btn.addEventListener("click", () => {
             const targetPage = btn.getAttribute("data-page");
             navigateToPage(targetPage);
             if (targetPage === "playlist-page") loadPlaylistsData();
+            if (targetPage === "profile-page") window.loadProfile?.();
         });
     });
 
@@ -1172,9 +1625,53 @@ document.addEventListener("DOMContentLoaded", () => {
             clearTimeout(timer);
             timer = setTimeout(async () => {
                 const query = e.target.value.trim();
-                if (!query) { document.getElementById("search-results").innerHTML = ""; return; }
-                const results = await api.search(query) || getMockSongs();
-                renderSongList(results, "search-results");
+                const songsSection = document.getElementById("search-songs-section");
+                const albumsSection = document.getElementById("search-albums-section");
+                const artistsSection = document.getElementById("search-artists-section");
+                if (!query) {
+                    document.getElementById("search-results").innerHTML = "";
+                    document.getElementById("search-albums").innerHTML = "";
+                    document.getElementById("search-artists").innerHTML = "";
+                    if (songsSection) songsSection.hidden = false;
+                    if (albumsSection) albumsSection.hidden = true;
+                    if (artistsSection) artistsSection.hidden = true;
+                    return;
+                }
+
+                const results = await api.searchGrouped(query);
+                if (!results) {
+                    renderEmpty("search-results", "error.load");
+                    return;
+                }
+
+                const songs = results.songs || [];
+                const albums = results.albums || [];
+                const artists = results.artists || [];
+                const nothing = !songs.length && !albums.length && !artists.length;
+
+                if (songsSection) songsSection.hidden = !nothing && !songs.length;
+                if (albumsSection) albumsSection.hidden = !albums.length;
+                if (artistsSection) artistsSection.hidden = !artists.length;
+
+                if (songs.length) renderSongList(songs, "search-results");
+                else if (nothing) renderEmpty("search-results", "search.noResults");
+                else document.getElementById("search-results").innerHTML = "";
+
+                if (albums.length) {
+                    renderGrid(albums, "search-albums", album => openAlbum(album.id), { linkArtist: true });
+                } else {
+                    document.getElementById("search-albums").innerHTML = "";
+                }
+                if (artists.length) {
+                    renderGrid(artists.map(artist => ({
+                        title: artist.name,
+                        artist: t('search.artist'),
+                        cover: artist.cover,
+                        name: artist.name
+                    })), "search-artists", artist => openArtist(artist.name));
+                } else {
+                    document.getElementById("search-artists").innerHTML = "";
+                }
             }, 300);
         });
     }
@@ -1246,9 +1743,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     const songModal = document.getElementById("add-song-modal");
-    const hideSongModal = () => songModal?.classList.remove("active");
+    const hideSongModal = () => {
+        songModal?.classList.remove("active");
+        window.pendingPlaylistImportUpload = null;
+    };
     
     document.getElementById("add-music-btn")?.addEventListener("click", () => {
+        window.pendingPlaylistImportUpload = null;
         if (songModal) {
             songModal.classList.add("active");
             document.getElementById("song-title-input").value = "";
@@ -1264,31 +1765,71 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("save-song-btn")?.addEventListener("click", async () => {
         const title = document.getElementById("song-title-input").value.trim();
         const artist = document.getElementById("song-artist-input").value.trim();
-        const songFile = document.getElementById("song-file-input").files[0];
+        const files = [...(document.getElementById("song-file-input").files || [])];
         const coverFile = document.getElementById("song-cover-file-input").files[0];
         const lyricsFile = document.getElementById("song-lyrics-file-input").files[0];
+        const status = document.getElementById("upload-status");
+        const progress = document.getElementById("upload-progress");
+        const statusText = document.getElementById("upload-status-text");
 
-        if (!songFile) {
+        if (!files.length) {
             showToast(t('toast.chooseMp3'));
-            return;        
-        }
-
-        const formData = new FormData();
-        formData.append('song', songFile);
-        if (coverFile) formData.append('cover', coverFile);
-        if (lyricsFile) formData.append('lyrics', lyricsFile);
-        formData.append('title', title);
-        formData.append('artist', artist);
-
-        const result = await api.uploadSong(formData);
-        if (!result) {
-            showToast(t('toast.uploadFailed'));
             return;
         }
 
-        showToast(t('toast.uploaded', { title: result.title || title }));
+        const multiple = files.length > 1;
+        let lyrics = '';
+        if (lyricsFile) {
+            try { lyrics = await lyricsFile.text(); }
+            catch { showToast(t('lyrics.saveFailed')); }
+        }
+
+        let uploaded = 0;
+        let lastName = '';
+        const uploadedSongs = [];
+        const targetPlaylist = window.pendingPlaylistImportUpload?.playlistId || null;
+        for (let index = 0; index < files.length; index++) {
+            const formData = new FormData();
+            formData.append('song', files[index]);
+            if (index === 0 && coverFile) formData.append('cover', coverFile);
+            if (index === 0 && lyrics) formData.append('lyrics', lyrics);
+            formData.append('title', multiple ? '' : title);
+            formData.append('artist', artist);
+
+            if (status) status.hidden = false;
+            if (progress) progress.value = 0;
+            if (statusText) statusText.textContent = `${index + 1}/${files.length} · ${files[index].name}`;
+
+            const result = await api.uploadSong(formData, ratio => {
+                if (progress) progress.value = Math.round(ratio * 100);
+            });
+            if (!result) {
+                showToast(t('toast.uploadFailed'));
+                if (status) status.hidden = true;
+                return;
+            }
+            uploaded++;
+            uploadedSongs.push(result);
+            lastName = result.title || files[index].name;
+        }
+
+        if (status) status.hidden = true;
+        showToast(t(uploaded > 1 ? 'toast.uploadedMany' : 'toast.uploaded', {
+            count: uploaded,
+            title: lastName
+        }));
         hideSongModal();
+
+        if (targetPlaylist) {
+            for (const song of uploadedSongs) {
+                await api.addSongToPlaylist(targetPlaylist, song.id);
+            }
+            window.pendingPlaylistImportUpload = null;
+            showToast(t('playlist.importAdded', { count: uploadedSongs.length }));
+        }
+
         loadHomePageData();
+        loadPlaylistsData();
     });
 
     window.addEventListener('click', () => {
@@ -1299,6 +1840,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     setupDesignSettings();
     setupLyricsTools();
+    updateAccountUI();
+    loadFavoriteSongs();
+    setupListenTracking();
 });
 
 /* ==========================================================================
@@ -1438,6 +1982,7 @@ function loadAudioSettings() {
     state.crossfadeMs = Number.isFinite(saved.crossfadeMs) ? Math.max(0, Math.min(8000, saved.crossfadeMs)) : state.crossfadeMs;
     state.normalizeAudio = typeof saved.normalizeAudio === 'boolean' ? saved.normalizeAudio : true;
     state.mobileQueueSwipe = typeof saved.mobileQueueSwipe === 'boolean' ? saved.mobileQueueSwipe : true;
+    state.playbackRate = Number.isFinite(saved.playbackRate) ? Math.max(0.5, Math.min(2, saved.playbackRate)) : 1;
 }
 
 function saveAudioSettings() {
@@ -1445,7 +1990,8 @@ function saveAudioSettings() {
         localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify({
             crossfadeMs: state.crossfadeMs,
             normalizeAudio: state.normalizeAudio,
-            mobileQueueSwipe: state.mobileQueueSwipe
+            mobileQueueSwipe: state.mobileQueueSwipe,
+            playbackRate: state.playbackRate
         }));
     } catch { /* a lejátszás ettől még működik */ }
 }
@@ -1456,11 +2002,14 @@ function setupAudioSettings() {
     const crossfadeValue = document.getElementById('crossfade-value');
     const normalization = document.getElementById('normalization-setting');
     const mobileSwipe = document.getElementById('mobile-queue-swipe-setting');
+    const speed = document.getElementById('speed-setting');
     const render = () => {
         if (crossfade) crossfade.value = String(state.crossfadeMs / 1000);
         if (crossfadeValue) setText(crossfadeValue, 'settings.seconds', { value: (state.crossfadeMs / 1000).toFixed(1).replace('.0', '') });
         if (normalization) normalization.checked = state.normalizeAudio;
         if (mobileSwipe) mobileSwipe.checked = state.mobileQueueSwipe;
+        if (speed) speed.value = String(state.playbackRate);
+        audio.playbackRate = state.playbackRate;
     };
     crossfade?.addEventListener('input', event => {
         state.crossfadeMs = Math.round(Number(event.target.value) * 1000);
@@ -1475,6 +2024,11 @@ function setupAudioSettings() {
     });
     mobileSwipe?.addEventListener('change', event => {
         state.mobileQueueSwipe = event.target.checked;
+        saveAudioSettings();
+    });
+    speed?.addEventListener('change', event => {
+        state.playbackRate = Number(event.target.value) || 1;
+        audio.playbackRate = state.playbackRate;
         saveAudioSettings();
     });
     render();
@@ -1745,3 +2299,64 @@ document.addEventListener('DOMContentLoaded', () => {
     renderRecentSearches();
     setupSessionStore();
 });
+/* ==========================================================================
+   HALLGATÁSI ELŐZMÉNY (v2)
+   Egy lejátszási munkamenet 15 másodpercenként küld egy összesített eseményt,
+   így a hallgatott idő pontosan gyűlik, a lejátszások száma viszont nem
+   duzzad fel minden egyes kéréssel.
+   ========================================================================== */
+const listenSession = { songId: null, sessionId: null, seconds: 0, lastTime: 0 };
+
+function startListenSession(track) {
+    flushListenSession();
+    listenSession.songId = track?.id ?? null;
+    listenSession.sessionId = window.crypto?.randomUUID
+        ? crypto.randomUUID()
+        : `s-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    listenSession.seconds = 0;
+    listenSession.lastTime = audio.currentTime || 0;
+}
+
+function accumulateListening() {
+    if (!listenSession.songId || audio.paused) {
+        listenSession.lastTime = audio.currentTime;
+        return;
+    }
+
+    const now = audio.currentTime;
+    const delta = now - listenSession.lastTime;
+    listenSession.lastTime = now;
+
+    // Keresés/ugrás során keletkező nagy ugrásokat nem számoljuk bele.
+    if (delta > 0 && delta < 3) listenSession.seconds += delta;
+    if (listenSession.seconds >= 15) flushListenSession();
+}
+
+function flushListenSession() {
+    if (!listenSession.songId || listenSession.seconds < 1) {
+        listenSession.seconds = 0;
+        return;
+    }
+
+    const seconds = Math.min(600, Math.round(listenSession.seconds));
+    listenSession.seconds = 0;
+    if (!localStorage.getItem('token') || seconds < 1) return;
+
+    api.trackListen({
+        songId: listenSession.songId,
+        sessionId: listenSession.sessionId,
+        seconds
+    });
+}
+
+function setupListenTracking() {
+    if (!audio) return;
+    audio.addEventListener('timeupdate', accumulateListening);
+    audio.addEventListener('seeking', () => { listenSession.lastTime = audio.currentTime; });
+    audio.addEventListener('pause', flushListenSession);
+    audio.addEventListener('ended', flushListenSession);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushListenSession();
+    });
+    window.addEventListener('pagehide', flushListenSession);
+}
