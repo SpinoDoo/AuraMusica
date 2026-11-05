@@ -1,0 +1,287 @@
+/* ==========================================================================
+   AuraMusica v2.1 – gyűjtemény oldalak és új vezérlők
+   ========================================================================== */
+
+.collection-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 22px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-element) 70%, transparent);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.collection-back:hover {
+    color: var(--text-primary);
+    border-color: var(--border-focus);
+    background: var(--bg-element-hover);
+}
+
+.collection-hero {
+    display: flex;
+    align-items: flex-end;
+    gap: 28px;
+    margin-bottom: 10px;
+}
+
+.collection-cover {
+    width: 220px;
+    height: 220px;
+    flex: 0 0 auto;
+    object-fit: cover;
+    border-radius: 18px;
+    background: var(--bg-element);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.collection-identity {
+    min-width: 0;
+    padding-bottom: 6px;
+}
+
+.collection-kind {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--accent-primary);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+#collection-title {
+    margin: 0 0 10px;
+    color: var(--text-primary);
+    font-size: clamp(32px, 5vw, 64px);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+}
+
+.collection-meta {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.collection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 24px 0 20px;
+}
+
+.collection-action {
+    min-height: 42px;
+    padding: 10px 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-element) 80%, transparent);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.collection-action:hover {
+    transform: translateY(-1px);
+    background: var(--bg-element-hover);
+    border-color: var(--border-focus);
+}
+
+.collection-action.primary {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #04121f;
+}
+
+.collection-action.danger {
+    color: #fca5a5;
+    border-color: color-mix(in srgb, #ef4444 35%, var(--border-color));
+}
+
+.collection-songs {
+    margin-bottom: 24px;
+}
+
+.collection-song {
+    cursor: pointer;
+}
+
+.collection-song-controls {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+}
+
+.collection-song-controls .profile-icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.collection-song-controls .profile-icon-btn:disabled {
+    opacity: 0.28;
+    cursor: default;
+}
+
+/* Upload progress -------------------------------------------------------- */
+
+.upload-status {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg-element) 70%, transparent);
+}
+
+#upload-progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--accent-primary);
+}
+
+#upload-status-text {
+    color: var(--text-secondary);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Settings --------------------------------------------------------------- */
+
+.settings-select {
+    min-width: 96px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-element);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 13px;
+}
+
+/* Fullscreen lyrics ------------------------------------------------------ */
+
+.lyrics-fullscreen-btn {
+    padding: 6px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lyrics-fullscreen-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-focus);
+}
+
+.lyrics-panel.lyrics-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(20px, 5vw, 64px);
+    background:
+        radial-gradient(circle at 20% 10%, color-mix(in srgb, var(--accent-primary) 18%, transparent), transparent 55%),
+        #050814;
+    overflow: auto;
+}
+
+.lyrics-panel.lyrics-fullscreen .lyrics-toolbar {
+    width: min(900px, 100%);
+    margin: 0 auto 20px;
+}
+
+.lyrics-panel.lyrics-fullscreen .lyrics-list {
+    width: min(900px, 100%);
+    margin: 0 auto;
+    max-height: none;
+}
+
+.lyrics-panel.lyrics-fullscreen .lyric-line {
+    font-size: clamp(20px, 3vw, 34px);
+    line-height: 1.5;
+}
+
+body.lyrics-fullscreen-open {
+    overflow: hidden;
+}
+
+/* Profile --------------------------------------------------------------- */
+
+.profile-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.admin-card {
+    border-color: color-mix(in srgb, #ef4444 25%, var(--border-color));
+}
+
+.profile-card-note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Responsive ------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+    .collection-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+    }
+
+    .collection-cover {
+        width: 148px;
+        height: 148px;
+    }
+
+    .collection-actions {
+        margin-top: 18px;
+    }
+
+    .collection-action {
+        flex: 1 1 auto;
+    }
+
+    .collection-song-controls {
+        margin-left: 0;
+    }
+
+    .profile-hero-actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .profile-hero-actions .profile-btn {
+        flex: 1 1 auto;
+    }
+}
