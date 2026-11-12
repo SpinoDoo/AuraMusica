@@ -1,0 +1,797 @@
+openapi: 3.1.0
+info:
+  title: AuraMusica API
+  version: 2.1.0
+  description: |
+    Self-hosted music library API. Authenticate with `Authorization: Bearer <JWT>`.
+    All `/api` responses are JSON and sent with `Cache-Control: no-store`.
+servers:
+  - url: http://127.0.0.1:3000/api
+    description: Local development
+  - url: https://music.example.com/api
+    description: Production behind Caddy
+tags:
+  - name: Auth
+  - name: Catalogue
+  - name: Favorites
+  - name: Lyrics
+  - name: Listening
+  - name: Profile
+  - name: Uploads
+  - name: Playlists
+  - name: Sharing
+  - name: Health
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    AuthResponse:
+      type: object
+      required: [token, username, isAdmin]
+      properties:
+        token:
+          type: string
+        username:
+          type: string
+        isAdmin:
+          type: boolean
+    Song:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        artist: { type: [string, "null"] }
+        filename: { type: string }
+        url: { type: string }
+        cover: { type: [string, "null"] }
+        album_id: { type: [integer, "null"] }
+        album: { type: [string, "null"] }
+        track_number: { type: [integer, "null"] }
+        duration: { type: [integer, "null"] }
+        uploaded_by: { type: [integer, "null"] }
+        uploader: { type: [string, "null"] }
+        has_lyrics: { type: boolean }
+        is_favorite: { type: boolean }
+        created_at: { type: string }
+    Album:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        artist: { type: [string, "null"] }
+        release_year: { type: [integer, "null"] }
+        cover: { type: [string, "null"] }
+        song_count: { type: integer }
+        songs:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+    Artist:
+      type: object
+      properties:
+        name: { type: string }
+        song_count: { type: integer }
+        album_count: { type: integer }
+        cover: { type: [string, "null"] }
+        songs:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+        albums:
+          type: array
+          items: { $ref: '#/components/schemas/Album' }
+    Playlist:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        name: { type: string }
+        cover: { type: [string, "null"] }
+        share_token: { type: [string, "null"] }
+        song_count: { type: integer }
+        created_at: { type: string }
+        songs:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+    Profile:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id: { type: integer }
+            username: { type: string }
+            email: { type: string }
+            bio: { type: string }
+            is_admin: { type: boolean }
+            created_at: { type: string }
+        stats:
+          type: object
+          properties:
+            seconds_listened: { type: integer }
+            minutes_listened: { type: integer }
+            plays: { type: integer }
+            uploads: { type: integer }
+            favorites: { type: integer }
+            playlists: { type: integer }
+            streak: { type: integer }
+        top_artists:
+          type: array
+          items:
+            type: object
+            properties:
+              artist: { type: string }
+              plays: { type: integer }
+              seconds: { type: integer }
+        top_songs:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+        daily:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              seconds: { type: integer }
+              plays: { type: integer }
+        recent_listens:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+        uploaded_songs:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+        playlists:
+          type: array
+          items: { $ref: '#/components/schemas/Playlist' }
+        favorite_songs:
+          type: array
+          items: { $ref: '#/components/schemas/Song' }
+        publicView: { type: boolean }
+paths:
+  /register:
+    post:
+      tags: [Auth]
+      summary: Create an account; the first account becomes admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password]
+              properties:
+                username: { type: string, minLength: 3, maxLength: 24 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '201': { description: Created }
+        '400': { description: Validation error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Username or email taken }
+  /login:
+    post:
+      tags: [Auth]
+      summary: Sign in and receive a 14-day JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { description: Invalid credentials }
+  /songs:
+    get:
+      tags: [Catalogue]
+      summary: List songs, newest first
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Song catalogue; `is_favorite` is filled for a signed-in user
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Song' }
+  /albums:
+    get:
+      tags: [Catalogue]
+      summary: List albums with song counts
+      responses:
+        '200':
+          description: Albums
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Album' }
+  /albums/{id}:
+    get:
+      tags: [Catalogue]
+      summary: Album with ordered tracks
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Album
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Album' }
+        '404': { description: Not found }
+    patch:
+      tags: [Catalogue]
+      summary: Edit album metadata (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 200 }
+                artist: { type: [string, "null"] }
+                release_year: { type: [integer, "null"] }
+      responses:
+        '200': { description: Updated }
+        '403': { description: Admin only }
+  /artists:
+    get:
+      tags: [Catalogue]
+      summary: List artists with song and album counts
+      responses:
+        '200':
+          description: Artists
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Artist' }
+  /artists/{name}:
+    get:
+      tags: [Catalogue]
+      summary: Artist songs and albums
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Artist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Artist' }
+        '404': { description: Not found }
+  /search:
+    get:
+      tags: [Catalogue]
+      summary: Fuzzy search across title, artist and album
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Matching songs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Song' }
+  /search/grouped:
+    get:
+      tags: [Catalogue]
+      summary: Search grouped into songs, albums and artists
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Grouped results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  songs:
+                    type: array
+                    items: { $ref: '#/components/schemas/Song' }
+                  albums:
+                    type: array
+                    items: { $ref: '#/components/schemas/Album' }
+                  artists:
+                    type: array
+                    items: { $ref: '#/components/schemas/Artist' }
+  /favorites:
+    get:
+      tags: [Favorites]
+      summary: List liked songs
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Favorites
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Song' }
+  /favorites/{songId}:
+    post:
+      tags: [Favorites]
+      summary: Like a song (idempotent)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: songId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Added }
+        '404': { description: Song not found }
+    delete:
+      tags: [Favorites]
+      summary: Unlike a song
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: songId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Removed }
+  /songs/{id}/lyrics:
+    get:
+      tags: [Lyrics]
+      summary: Read stored LRC
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Lyrics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  title: { type: string }
+                  lyrics: { type: [string, "null"] }
+    put:
+      tags: [Lyrics]
+      summary: Save or clear LRC (uploader or admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lyrics]
+              properties:
+                lyrics: { type: string, maxLength: 100000 }
+      responses:
+        '200': { description: Saved }
+        '403': { description: Not your upload }
+  /listen:
+    post:
+      tags: [Listening]
+      summary: Add seconds to a playback session
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songId, seconds, sessionId]
+              properties:
+                songId: { type: integer }
+                seconds: { type: integer, minimum: 1, maximum: 60 }
+                sessionId: { type: string, minLength: 8, maxLength: 64 }
+      responses:
+        '201': { description: Recorded }
+  /me:
+    get:
+      tags: [Profile]
+      summary: Private profile with stats and history
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+    patch:
+      tags: [Profile]
+      summary: Update bio
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bio]
+              properties:
+                bio: { type: string, maxLength: 280 }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+  /me/password:
+    patch:
+      tags: [Profile]
+      summary: Change the password after verifying the current one
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        '200': { description: Password changed }
+        '400': { description: Invalid new password }
+        '401': { description: Current password is incorrect }
+  /users:
+    get:
+      tags: [Profile]
+      summary: Public community directory of profile summaries
+      responses:
+        '200':
+          description: Public users without email addresses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    username: { type: string }
+                    bio: { type: string }
+                    is_admin: { type: boolean }
+                    created_at: { type: string }
+                    uploads: { type: integer }
+                    playlists: { type: integer }
+                    favorites: { type: integer }
+                    plays: { type: integer }
+                    cover: { type: [string, "null"] }
+  /users/{username}:
+    get:
+      tags: [Profile]
+      summary: Public profile without email
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Profile; `publicView` is false for your own account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '404': { description: Not found }
+  /upload:
+    post:
+      tags: [Uploads]
+      summary: Upload an MP3 with optional cover and LRC
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [song]
+              properties:
+                song: { type: string, format: binary }
+                cover: { type: string, format: binary }
+                lyrics: { type: string }
+                title: { type: string }
+                artist: { type: string }
+      responses:
+        '201':
+          description: Created song
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Song' }
+        '400': { description: Invalid file or form }
+        '403': { description: Upload quota (2000 songs) reached }
+  /songs/{id}:
+    patch:
+      tags: [Uploads]
+      summary: Edit title, artist, album or track number (uploader or admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 200 }
+                artist: { type: [string, "null"], maxLength: 200 }
+                album_id: { type: [integer, "null"] }
+                track_number: { type: [integer, "null"] }
+      responses:
+        '200':
+          description: Updated song
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Song' }
+        '403': { description: Not your upload }
+    delete:
+      tags: [Uploads]
+      summary: Delete a song, its files, likes and history (uploader or admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Deleted }
+        '403': { description: Not your upload }
+  /playlists:
+    get:
+      tags: [Playlists]
+      summary: List your playlists with songs
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Playlists
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Playlist' }
+    post:
+      tags: [Playlists]
+      summary: Create a playlist
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 30 }
+                cover: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Created playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+  /playlists/import:
+    post:
+      tags: [Playlists]
+      summary: Import playlist metadata and match tracks against your library
+      description: Creates a playlist from supplied track metadata. Tracks already in your library are matched; unmatched tracks are returned in `missing` and no audio is downloaded.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, tracks]
+              properties:
+                name: { type: string, maxLength: 60 }
+                tracks:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [title]
+                    properties:
+                      title: { type: string, maxLength: 200 }
+                      artist: { type: string, maxLength: 200 }
+                      album: { type: string, maxLength: 200 }
+      responses:
+        '201':
+          description: Created playlist with match report
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Playlist'
+                  - type: object
+                    properties:
+                      matched_count: { type: integer }
+                      missing:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            index: { type: integer }
+                            title: { type: string }
+                            artist: { type: string }
+                            album: { type: string }
+        '400': { description: Invalid name, missing tracks, or more than 500 tracks }
+  /playlists/{id}:
+    get:
+      tags: [Playlists]
+      summary: Playlist detail with ordered songs
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+        '403': { description: Not your playlist }
+    patch:
+      tags: [Playlists]
+      summary: Rename a playlist or change its cover
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 60 }
+                cover: { type: [string, "null"], maxLength: 500 }
+      responses:
+        '200':
+          description: Updated playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+    delete:
+      tags: [Playlists]
+      summary: Delete a playlist
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Deleted }
+  /playlists/{id}/reorder:
+    patch:
+      tags: [Playlists]
+      summary: Persist a new track order
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songIds]
+              properties:
+                songIds:
+                  type: array
+                  items: { type: integer }
+      responses:
+        '200':
+          description: Reordered playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+        '400': { description: The list must contain every song exactly once }
+  /playlists/{id}/songs:
+    post:
+      tags: [Playlists]
+      summary: Add a song to the end of a playlist
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songId]
+              properties:
+                songId: { type: integer }
+      responses:
+        '201': { description: Added }
+  /playlists/{id}/songs/{songId}:
+    delete:
+      tags: [Playlists]
+      summary: Remove a song from a playlist
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: songId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Removed }
+  /playlists/{id}/share:
+    post:
+      tags: [Sharing]
+      summary: Create or reuse a public share token
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Share token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  url: { type: string }
+    delete:
+      tags: [Sharing]
+      summary: Revoke the share token
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Revoked }
+  /shared/{token}:
+    get:
+      tags: [Sharing]
+      summary: Read a shared playlist without signing in
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 10, maxLength: 64 } }
+      responses:
+        '200':
+          description: Shared playlist and songs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  playlist:
+                    allOf:
+                      - $ref: '#/components/schemas/Playlist'
+                      - type: object
+                        properties:
+                          owner: { type: string }
+                  songs:
+                    type: array
+                    items: { $ref: '#/components/schemas/Song' }
+        '404': { description: Not found or sharing revoked }
+  /shared/{token}/copy:
+    post:
+      tags: [Sharing]
+      summary: Copy a shared playlist into your account
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '201':
+          description: New playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+        '404': { description: Not found }
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness and database check
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  database: { type: string }
+                  uptime: { type: number }
