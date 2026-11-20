@@ -1,3 +1,6 @@
 .env
+node_modules/
 music/
-music.db
+covers/
+backups/
+music.db*

@@ -1,0 +1,12 @@
+node_modules
+music
+covers
+backups
+*.db
+*.db-*
+.env
+.git
+.gitignore
+tests
+docs
+*.log
