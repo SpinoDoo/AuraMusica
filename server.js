@@ -241,21 +241,21 @@ app.get('/api/playlists', requireAuth, (req, res) => {
 
     const playlistsWithSongs = playlists.map(playlist => {
         const songs = db.prepare(`
-        SELECT songs.* FROM songs
-        JOIN playlist_songs ON songs.id = playlist_songs.song_id
-        WHERE playlist_songs.playlist_id = ?
-        ORDER BY playlist_songs.position
+            SELECT songs.* FROM songs
+            JOIN playlist_songs ON songs.id = playlist_songs.song_id
+            WHERE playlist_songs.playlist_id = ?
+            ORDER BY playlist_songs.position
         `).all(playlist.id).map(song => ({
-        ...song,
-        url: `/music/${song.filename}`,
-        cover_url: song.cover_path ? `/covers/${song.cover_path}` : null
+            ...song,
+            url: `/music/${song.filename}`,
+            cover: song.cover_path ? `/covers/${song.cover_path}` : null
         }));
 
         return {
-        id: playlist.id,
-        name: playlist.name,
-        song_count: songs.length,
-        songs
+            id: playlist.id,
+            name: playlist.name,
+            song_count: songs.length,
+            songs
         };
     });
 
@@ -268,6 +268,9 @@ app.post('/api/playlists', requireAuth, (req, res) => {
         console.log('WHAT');
         return res.status(400).json({ error: 'name is required' });
     }
+
+    console.log('WHAT2');
+
 
     const insert = db.prepare('INSERT INTO playlists (user_id, name) VALUES (?, ?)');
     const result = insert.run(req.user.id, name.trim());
