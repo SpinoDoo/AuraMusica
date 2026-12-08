@@ -1,0 +1,239 @@
+AuraMusica - Change Review
+==========================
+Scope: everything that changed after the imported baseline commit c49bde7 ("w peed",
+2026-12-07) up to HEAD 795a5bc (2026-12-08).
+Generated: 2026-12-08. Repository: C:\Users\borok\Documents\GitHub\AuraMusica, branch main.
+
+How to read this file
+---------------------
+Section 1 is the state the project had when it was imported.
+Section 2 lists the 14 commits made since, with sizes.
+Sections 3-8 review the change area by area.
+Section 9 records what was actually verified.
+Section 10 lists the defects and risks that are still open.
+Section 11 is the remaining housekeeping.
+
+1. Baseline (before the work reviewed here)
+-------------------------------------------
+The project arrived as a student group assignment (authors Mateskio, ABEL0206, SpinoDoo,
+wagnerabel, Borok Máté; 31 commits, 2026-09-16 .. 2026-12-07). It was a single-page player
+plus an Express server, with a very messy layout history:
+
+  - Front end first lived at the repo root (index.html, script.js, style.css), was then moved
+    into backend/public/, then into public/, with duplicated copies along the way.
+  - The server started as backend/server.js with a 17-line first commit and grew to a single
+    ~460-line file mixing auth, upload, playlists and search.
+  - The database was created by dbinit.js with inline CREATE TABLE statements, no migration
+    mechanism, no versioning.
+  - Vendored node_modules/ was committed to git (both backend/node_modules/ and later the root
+    node_modules/), and it still is.
+  - Documentation existed as three .docx files (Musik_dokumentacio.docx,
+    Projekt Dokumentáció Aura Musica.docx) plus a public/szoveg.txt text dump.
+  - No tests, no OpenAPI description, no Docker, no CI.
+
+What it did have: registration/login with JWT, MP3 upload, a library list, playlists, favourites,
+a search box, an admin flag and a Hungarian/English i18n file (public/i18n.js, ~267 lines).
+
+2. The 14 commits since import
+------------------------------
+  #  hash      date        author      subject
+  1  f634385   2026-10-18  wagnerabel  feat(ui): add responsive AuraMusica shell and theme
+  2  82dd43b   2026-10-21  borokmate   feat(server): add library, playlist and sharing APIs
+  3  6cb4ebd   2026-10-27  wagnerabel  feat(ui): wire playback, search, community and PWA flows
+  4  368e481   2026-11-05  wagnerabel  feat(ui): add public profiles and collection pages
+  5  b16442a   2026-11-12  borokmate   test(api): cover playlist import and sharing flows
+  6  ce51d1b   2026-11-20  borokmate   chore(ops): add Docker, CI and backup tooling
+  7  27cfef5   2026-11-24  wagnerabel  feat(ui): add playlist metadata import flow
+  8  38ad42e   2026-12-08  wagnerabel  docs: map course requirements and playlist import
+  9  48c773d   2026-12-08  borokmate   fix(deps): declare music-metadata as a runtime dependency
+ 10  629e467   2026-12-08  borokmate   fix(server): load ESM music-metadata lazily and clean up
+                                         rejected uploads
+ 11  487aab6   2026-12-08  borokmate   feat(server): add playlist duplicate endpoint
+ 12  a8f4c2b   2026-12-08  borokmate   test(api): cover playlist duplication and document the
+                                         endpoint
+ 13  69af6a9   2026-12-08  wagnerabel  feat(ui): add playlist duplicate and queue save/clear
+                                         actions
+ 14  795a5bc   2026-12-08  wagnerabel  docs: document playlist duplicate and queue tools
+
+Commits 9-14 are one review round, deliberately split by ownership: commits 9-12 are backend
+changes (borokmate), commits 13-14 are UI and documentation (wagnerabel). Commits 1-8 all landed
+on main with no branch merges. Nothing has been pushed; main is 14 commits ahead of origin/main.
+
+Aggregate size versus the baseline, excluding node_modules/, package-lock.json and music.db:
+
+  30 files changed, 9,424 insertions(+), 566 deletions(-)
+
+3. Backend - server.js
+-----------------------
+server.js went from 361 to 1,355 lines and now exposes 39 route handlers. What was added:
+
+  - Auth: POST /api/register (register rate limiter), POST /api/login (login rate limiter),
+    GET /api/me, PATCH /api/me (profile: display name, bio), PATCH /api/me/password
+    (current-password verification). There is no logout route (the JWT is simply dropped
+    client-side) and no account deletion (see section 10).
+  - Session model: JWT in Authorization header, requireAuth middleware, admin role, a login rate
+    limiter, an upload rate limiter and a 2,000-song upload quota per account.
+  - Library: GET /api/songs (paged, ordered), GET /api/songs/:id, PATCH /api/songs/:id (title,
+    artist, album, track number; uploader or admin only), DELETE /api/songs/:id (removes the row,
+    the file and the cover).
+  - Albums and artists: GET /api/albums, /api/albums/:id, /api/artists, /api/artists/:id with
+    their song/album lists.
+  - Playlists: list/create, detail with ordered songs, rename/cover update, delete, reorder
+    (PATCH /api/playlists/:id/reorder with an explicit songIds array), add/remove song, share
+    (token creation, reuse and revoke), public shared view, copy a shared playlist into your own
+    library, metadata import (POST /api/playlists/import, up to 500 tracks, library matching
+    plus a missing-track list), and, new in this round, duplicate.
+  - Favourites: list, add, remove.
+  - Listening statistics: POST /api/listen batches, per-user aggregation feeding profile stats
+    ("top artists", minutes listened).
+  - Search: GET /api/search returns grouped results (songs, albums, artists) using fuse.js.
+  - Community: GET /api/community (public profile directory), public profile pages.
+  - Upload: POST /api/upload with multer (song + optional cover), ID3/MP4/Vorbis metadata parsed,
+    duration, embedded cover extraction, album resolution by title, lyrics field, quota checks.
+
+Two new helpers were introduced in this round:
+  - parseAudioMetadata() - cached lazy `await import('music-metadata')` (see section 5).
+  - discardUpload() - deletes the just-written song/cover files when an upload is rejected
+    after multer already wrote them.
+
+4. Backend - database and scanner
+---------------------------------
+  - New backend/db.js (188 lines): openDatabase(), migrate(), ROOT. It owns the schema and a
+    schema_migrations table so migrations are applied once and recorded.
+  - Tables: users, albums, songs, playlists, playlist_songs, listen_events, favorites, plus
+    schema_migrations. Foreign keys with ON DELETE CASCADE on the join tables; playlists gained
+    share_token with a unique index.
+  - dbinit.js was reduced to a 6-line wrapper that calls migrate(); all SQL moved into db.js.
+  - scan.js (110 lines) was rewritten: lazy music-metadata import, album resolution by title,
+    duration backfill, cover extraction, safe re-runs (only new filenames are imported).
+
+5. Bug fixes in this round (the review findings that were actually fixed)
+-------------------------------------------------------------------------
+  5.1 music-metadata was installed but undeclared (commit 48c773d)
+      It was present in node_modules but missing from package.json and package-lock.json.
+      `npm ci --omit=dev` in the Dockerfile and `npm ci` in CI therefore produced a tree without
+      it and the server crashed on boot at `require('music-metadata')`. Now declared as
+      "music-metadata": "^11.15.0" with a matching lock entry (commit 9).
+
+  5.2 ESM-only package loaded with require() (commit 629e467)
+      music-metadata 11.x is ESM ("type": "module"); package.json declares engines.node >= 20 and
+      the files are CommonJS, so the top-level require() threw ERR_REQUIRE_ESM on a clean install.
+      server.js now has parseAudioMetadata() (cached `await import`), scan.js imports it inside
+      scan(). Behaviour of the call sites is unchanged (commit 10).
+
+  5.3 Orphaned upload files (commit 629e467)
+      multer writes the files before the route validates the body, so an upload with a bad
+      album_id returned 400 and left the MP3 and cover on disk forever, outside the database.
+      discardUpload() now removes both before the 400 response (commit 10).
+
+6. Front end
+------------
+  public/index.html        900 lines  (was 462): new app shell, player bar, queue/lyrics panels,
+                                        settings, upload modal, playlist and import modals,
+                                        save-queue modal, nine modal dialogs total.
+  public/script.js       2,447 lines  (was 1,746): playback engine (queue, shuffle, repeat,
+                                        speed 0.75x-2x, volume, Media Session), search with
+                                        recent-search history, upload with progress, favourites,
+                                        lyrics overlay, sleep timer, visualizer, shortcuts,
+                                        queue save/clear, session persistence.
+  public/v21.js            791 lines  (new): collection pages (album, artist, playlist, shared),
+                                        grouped search rendering, playlist rename/share/duplicate,
+                                        artist radio.
+  public/profile.js        582 lines  (new): public profile pages, stats, bio editing.
+  public/import.js         350 lines  (new): playlist metadata import UI - paste text, or upload
+                                        CSV / M3U / JSON, preview, missing-track list that
+                                        prefills the upload form.
+  public/i18n.js           500 lines  (was 266, about 200 strings per language): all new strings in
+                                        Hungarian and English.
+  public/ytm.css         1,505 lines  (new): main design system (was style.css).
+  public/style.css       1,893 lines  (kept, still linked; overlaps with ytm.css).
+  public/v21.css, profile.css, auth.css: page-specific styles.
+
+  Notable UI rules enforced: metadata import never downloads audio from third-party services;
+  missing tracks route to manual upload.
+
+7. PWA, docs and operations
+---------------------------
+  - public/manifest.webmanifest, public/icons/icon-192.png, icon-512.png, favicon.ico.
+  - public/sw.js (65 lines): app-shell cache-first service worker; cache name bumped
+    auramusica-shell-v7 -> v9 in this round so clients pick up the new shell.
+  - openapi.yaml (819 lines, new): OpenAPI 3.1 description of the API, extended in this round
+    with POST /api/playlists/{id}/duplicate.
+  - README.md (198 lines, new): features, requirements, setup, env vars, scripts, API table,
+    Caddy reverse-proxy example, backup/restore, test description.
+  - CHANGELOG.md (54 lines, new): the 2.0/2.1 feature list and API/ops summary.
+  - docs/PROJEKT.md (481 lines, new): Hungarian course documentation - roles, phase schedule
+    I-IV, deliverables, 10-minute demo script, evaluation matrix.
+  - Docker: Dockerfile (node:22-alpine, npm ci --omit=dev, non-root, healthcheck),
+    docker-compose.yml, .dockerignore.
+  - CI: .github/workflows/ci.yml - npm ci and npm test on push/PR.
+  - scripts/backup.js: SQLite online backup API, keeps the last 14 files, npm run backup.
+  - .env.example documents JWT_SECRET, PORT, DB_PATH, MUSIC_DIR, etc.
+  - package.json scripts: start, dev (--watch), db:init, scan, backup, test.
+
+8. Tests
+--------
+  tests/api.test.js (462 lines, new): one node:test suite (npm test = node --test tests/api.test.js)
+  that boots the real server on a random port against a temporary DB_PATH and covers 20 groups:
+  registration, login, admin promotion, upload with lyrics/duration, second upload, song edit,
+  artist and grouped search, favourites, lyrics update, listen aggregation, profile stats and bio,
+  playlist detail/rename/reorder/duplicate/sharing, public shared view, copy, public-profile
+  privacy, password change, ownership rules and deletion. It does not touch the real database.
+
+9. What was verified for this round
+-----------------------------------
+  - npm test: 20/20 passing, exit 0, on the final tree.
+  - node --check on server.js, scan.js, public/script.js, public/v21.js, public/import.js.
+  - Scan smoke test: DB_PATH=$(mktemp -d)/t.db node scan.js against real MP3s read the ID3 tags
+    and created the album rows.
+  - Not verified: no Docker build was run, no browser/UI click-through, no lint (none configured),
+    and the service-worker cache bump was not exercised in a browser.
+
+10. Findings that remain open
+-----------------------------
+  HIGH
+  - node_modules/ is tracked in git (1,269 files). Committing it bloats history and hides the real
+    dependency set; it also produces the current 250-file diff of install churn. Should be
+    `git rm -r --cached node_modules` plus .gitignore (which already lists it).
+  - music.db is tracked and committed, containing 3 real accounts with e-mail addresses and
+    bcrypt hashes. It must be removed from the index (and ideally from history) before publishing.
+  - Uploaded song title/artist are not length-capped server-side; only the client maxlength
+    applies. Over-long values go straight into SQLite.
+  - Modal accessibility: the nine <div class="modal"> blocks have no role="dialog",
+    aria-modal or aria-labelledby, and focus is not trapped or restored.
+  - The audio file input accepts audio/* but i18n says "MP3, WAV", and the scanner/server only
+    handle MP3 correctly. Either accept only .mp3 or widen the pipeline.
+
+  MEDIUM
+  - Albums are identified by title only (resolveAlbumId), so two artists with the same album name
+    share a row; no uniqueness constraint prevents it.
+  - Empty albums can remain after the last song is deleted; there is no cleanup step.
+  - No account deletion: there is no DELETE /api/me, and the users foreign keys would block it
+    unless the related rows are cascaded explicitly.
+  - express.json limit is 256kb while playlist import accepts up to 500 tracks; very large JSON
+    imports will 413.
+  - Listening stats are trusted from the client (session seconds posted by the browser).
+  - The service worker is cache-first for the whole shell: after a deploy users can keep serving
+    stale index.html until the cache name is bumped (manual step).
+  - The JWT is kept in localStorage, so it is readable by any XSS on the page.
+
+  LOW
+  - scripts.js openAddToPlaylistModal shows a 409 "already in playlist" toast also for other
+    409 cases (e.g. duplicate names).
+  - The login limiter bucket is shared by IP, so one user behind a NAT can lock out others.
+  - Playlist and search listing use per-playlist and per-hit queries (N+1); fine at this scale,
+    not at 10k songs.
+  - track_number is stored as free text in places and compared as a string when sorting.
+  - The test suite uses fixed expectations on ordering and depends on real filesystem writes in a
+    temp dir; it runs serially, which makes it slow (~5s) but stable.
+  - .env wording in the README is slightly ambiguous about which variables are mandatory.
+
+11. Remaining housekeeping
+--------------------------
+  - The working tree still has uncommitted vendor state: 250 modified files under node_modules/
+    (install/line-ending churn) and two deletions under node_modules/token-types/lib/ from the
+    5.x layout. Untracking node_modules resolves both at once.
+  - music.db stays modified by any run of the server and is deliberately never committed.
+  - Records from the earlier review that were NOT acted on: untracking node_modules and music.db,
+    the modal accessibility pass, album identity by title+artist, upload length caps, account
+    deletion with cascades, and the 409 toast wording.
