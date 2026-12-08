@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const mm = require('music-metadata');
 const { openDatabase, migrate, ROOT } = require('./backend/db');
 
 const db = openDatabase();
@@ -28,6 +27,8 @@ function resolveAlbumId(albumTitle, { artist, year, coverPath } = {}) {
 }
 
 async function scan() {
+    // music-metadata is ESM-only, so it is loaded lazily instead of via require().
+    const mm = await import('music-metadata');
     const filesOnDisk = fs.readdirSync(musicDir).filter(file => file.toLowerCase().endsWith('.mp3'));
     const existing = db.prepare('SELECT filename FROM songs').all().map(song => song.filename);
     const newFiles = filesOnDisk.filter(file => !existing.includes(file));

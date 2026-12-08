@@ -5,7 +5,6 @@ const crypto = require('crypto');
 const multer = require('multer');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const mm = require('music-metadata');
 const Fuse = require('fuse.js');
 require('dotenv').config();
 
@@ -81,6 +80,27 @@ app.use((req, res, next) => {
 /* --------------------------------------------------------------------------
    Helpers
    -------------------------------------------------------------------------- */
+// music-metadata is ESM-only, so it is loaded lazily: a top-level require()
+// would throw ERR_REQUIRE_ESM on the Node 20 runtime this project supports.
+let metadataParser = null;
+async function parseAudioMetadata(filePath) {
+    metadataParser ??= await import('music-metadata');
+    return metadataParser.parseFile(filePath);
+}
+
+// Multer writes files before the request body is validated; remove them again
+// when the upload is rejected so nothing is orphaned in music/ or covers/.
+function discardUpload(songFile, coverFile, coverPath) {
+    const files = [
+        songFile?.filename ? path.join(MUSIC_DIR, songFile.filename) : null,
+        (coverFile?.filename || coverPath) ? path.join(COVERS_DIR, coverFile?.filename || coverPath) : null
+    ];
+    for (const file of files) {
+        if (!file) continue;
+        try { fs.unlinkSync(file); } catch { /* nothing left to clean up */ }
+    }
+}
+
 const SONG_COLUMNS = `
     s.id, s.title, s.artist, s.filename, s.cover_path, s.album_id, s.track_number,
     s.uploaded_by, s.duration, s.created_at,
@@ -771,7 +791,7 @@ app.post('/api/upload', requireAuth, uploadLimiter, uploadQuota, upload.fields([
     let coverPath = null;
     let metadata = null;
     try {
-        metadata = await mm.parseFile(songFile.path);
+        metadata = await parseAudioMetadata(songFile.path);
     } catch (err) {
         console.error('Metadata read failed:', err.message);
     }
@@ -786,7 +806,10 @@ app.post('/api/upload', requireAuth, uploadLimiter, uploadQuota, upload.fields([
     let validAlbumId = null;
     if (album_id) {
         const album = db.prepare('SELECT id FROM albums WHERE id = ?').get(album_id);
-        if (!album) return res.status(400).json({ error: 'Album not found' });
+        if (!album) {
+            discardUpload(songFile, coverFile, coverPath);
+            return res.status(400).json({ error: 'Album not found' });
+        }
         validAlbumId = album.id;
     } else if (metadata?.common.album) {
         validAlbumId = resolveAlbumId(metadata.common.album, {
@@ -1222,7 +1245,6 @@ app.post('/api/shared/:token/copy', requireAuth, (req, res) => {
     res.status(201).json(playlistWithSongs(playlist));
 });
 
-app.delete('/api/playlists/:id', requireAuth, (req, res) => {
     const playlist = findOwnedPlaylist(req, res);
     if (!playlist) return;
 
