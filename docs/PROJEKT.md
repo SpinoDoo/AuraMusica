@@ -44,7 +44,8 @@ rendszerré alakítja.
 
 - Album-, előadó-, lista- és megosztottlista-oldalak.
 - Csoportos keresés és előadó-rádió.
-- Listák átrendezése, átnevezése, megosztása és másolása.
+- Listák átrendezése, átnevezése, duplikálása, megosztása és másolása.
+- A jelenlegi lejátszási sor mentése új listaként, illetve a következő dalok törlése.
 - **Lejátszási lista import** beillesztett `Előadó - Cím` listából vagy Spotify/YouTube Music
   exportból (CSV, M3U, JSON); a meglévő dalokat a könyvtárhoz párosítja, a hiányzókat feltöltésre
   kínálja. Az importálás nem tölt le zenét harmadik féltől.
@@ -314,7 +315,7 @@ kiválasztás indoklását és a megvalósított elemeket rögzíti.
 - dal szerkesztése, előadó és csoportos keresés.
 - kedvencek, dalszöveg, hallgatási session összegzés.
 - profil statisztikák és bio.
-- lista létrehozás, részletek, átrendezés, átnevezés, megosztás, publikus nézet, másolás.
+- lista létrehozás, részletek, átrendezés, duplikálás, átnevezés, megosztás, publikus nézet, másolás.
 - **listaimport:** könyvtárpárosítás, hiányzó dalok jelentése, hitelesítés nélküli elutasítás.
 - tulajdonjog és törlés.
 
@@ -326,6 +327,7 @@ kiválasztás indoklását és a megvalósított elemeket rögzíti.
 - Dal szerkesztő modal; sebességállítás; teljes képernyős dalszöveg.
 - **Import modal:** szöveg, CSV, M3U és JSON bemenet; előnézet; hiányzó dal eredmény; feltöltés
   előtöltése és a feltöltött dal listához adása.
+- **Lista- és sor-műveletek:** lista duplikálása; a sor mentése listaként; a következő dalok törlése.
 - PWA manifest és service worker regisztráció.
 - Reszponzív nézet 390 px mobilon és desktopon.
 

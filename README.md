@@ -27,8 +27,8 @@ v2.1 adds the library and sharing layer:
 - **Collection pages** – album, artist, playlist and shared-playlist views with cover, metadata,
   play-all and (for artists) an artist-radio action.
 - **Grouped search** – songs, albums and artists in separate result sections.
-- **Playlist tools** – rename, cover, drag-free track reordering, remove, share link and revoke.
-  Anyone can open a shared link; signed-in users can copy it into their own library.
+- **Playlist tools** – rename, cover, duplicate, drag-free track reordering, remove, share link and
+  revoke. Anyone can open a shared link; signed-in users can copy it into their own library.
 - **Playlist import** – paste an `Artist - Title` list or import Spotify/YouTube Music CSV, M3U or
   JSON exports. Tracks are matched against the library and missing ones are listed for manual upload;
   no audio is downloaded from third-party services.
@@ -39,7 +39,8 @@ v2.1 adds the library and sharing layer:
 - **Account security** – password change with current-password verification, in addition to the
   existing login rate limiting and JWT checks.
 - **Uploads and player** – multi-file upload with progress, 2000-song quota, playback speed
-  (0.75×–2×), fullscreen synced lyrics, PWA manifest/service worker and generated icons.
+  (0.75×–2×), fullscreen synced lyrics, queue save/clear actions, PWA manifest/service worker and
+  generated icons.
 - **Operations** – OpenAPI description, `npm run backup` with retention, Dockerfile/Compose and
   Hungarian course documentation in [docs/PROJEKT.md](docs/PROJEKT.md), including the three course
   roles, I–IV. phase schedule, deliverables, 10-minute demo and evaluation matrix.
@@ -84,7 +85,7 @@ durations.
 | `npm run db:init` | Apply pending migrations. |
 | `npm run scan` | Import new MP3s from `music/` and backfill missing durations. |
 | `npm run backup` | Online SQLite backup into `backups/`, keeping the last 14 files. |
-| `npm test` | End-to-end API tests on a temporary database (19 checks). |
+| `npm test` | End-to-end API tests on a temporary database (20 checks). |
 
 ## API overview
 
@@ -117,6 +118,7 @@ All `/api` responses are JSON and `Cache-Control: no-store`. Send
 | GET/POST | `/api/playlists` | yes | List with songs, or create `{ name, cover? }`. |
 | POST | `/api/playlists/import` | yes | Import metadata (`tracks`, max 500), match the library, return missing tracks. |
 | GET/PATCH/DELETE | `/api/playlists/:id` | yes | Detail with ordered songs; rename/cover; delete. |
+| POST | `/api/playlists/:id/duplicate` | yes | Copy a playlist and its ordered songs. |
 | PATCH | `/api/playlists/:id/reorder` | yes | Persist `{ songIds }` in the new order. |
 | POST/DELETE | `/api/playlists/:id/share` | yes | Create/reuse or revoke a public share token. |
 | GET | `/api/shared/:token` | – | Public shared playlist and songs. |
@@ -167,7 +169,7 @@ music.example.com {
 `npm test` starts the server on a random port with a temporary `DB_PATH` and verifies registration,
 login, admin promotion, uploads with lyrics/duration, a second upload, song editing, artist and
 grouped search, favorites, lyrics update, listening session aggregation, profile stats and bio,
-playlist detail/rename/reorder/sharing, public shared view, copying, public-profile privacy,
+playlist detail/rename/reorder/duplicate/sharing, public shared view, copying, public-profile privacy,
 password change, ownership rules and deletion.
 It does not touch the real database.
 
