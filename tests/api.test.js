@@ -304,6 +304,16 @@ test('AuraMusica v2 API', async (t) => {
         assert.equal(reordered.status, 200);
         assert.deepEqual(reordered.data.songs.map(song => song.id), [songId2, songId]);
 
+        const duplicated = await api(`/api/playlists/${playlistId}/duplicate`, {
+            method: 'POST',
+            token: aliceToken,
+            body: { name: 'Road trip copy' }
+        });
+        assert.equal(duplicated.status, 201);
+        assert.notEqual(duplicated.data.id, playlistId);
+        assert.equal(duplicated.data.name, 'Road trip copy');
+        assert.deepEqual(duplicated.data.songs.map(song => song.id), [songId2, songId]);
+
         const renamed = await api(`/api/playlists/${playlistId}`, {
             method: 'PATCH',
             token: aliceToken,

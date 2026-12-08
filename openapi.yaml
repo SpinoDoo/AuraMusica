@@ -664,6 +664,28 @@ paths:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
         '200': { description: Deleted }
+  /playlists/{id}/duplicate:
+    post:
+      tags: [Playlists]
+      summary: Duplicate one of your playlists
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        '201':
+          description: Duplicated playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+        '403': { description: Not your playlist }
+        '404': { description: Playlist not found }
   /playlists/{id}/reorder:
     patch:
       tags: [Playlists]
