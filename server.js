@@ -1245,6 +1245,29 @@ app.post('/api/shared/:token/copy', requireAuth, (req, res) => {
     res.status(201).json(playlistWithSongs(playlist));
 });
 
+app.post('/api/playlists/:id/duplicate', requireAuth, (req, res) => {
+    const playlist = findOwnedPlaylist(req, res);
+    if (!playlist) return;
+
+    const fallbackName = `${playlist.name} (copy)`.slice(0, 60);
+    const requestedName = String(req.body?.name || '').trim().slice(0, 60);
+    const name = requestedName || fallbackName;
+
+    const duplicateId = db.transaction(() => {
+        const created = db.prepare('INSERT INTO playlists (user_id, name, cover) VALUES (?, ?, ?)')
+            .run(req.user.id, name, playlist.cover || null);
+        db.prepare(`
+            INSERT INTO playlist_songs (playlist_id, song_id, position)
+            SELECT ?, song_id, position FROM playlist_songs WHERE playlist_id = ?
+        `).run(created.lastInsertRowid, playlist.id);
+        return created.lastInsertRowid;
+    })();
+
+    const duplicate = db.prepare('SELECT * FROM playlists WHERE id = ?').get(duplicateId);
+    res.status(201).json(playlistWithSongs(duplicate));
+});
+
+app.delete('/api/playlists/:id', requireAuth, (req, res) => {
     const playlist = findOwnedPlaylist(req, res);
     if (!playlist) return;
 
