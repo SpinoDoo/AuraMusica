@@ -77,6 +77,7 @@ const api = {
     importPlaylist: (name, tracks) => apiSafe("/playlists/import", { method: "POST", body: { name, tracks } }),
     updatePlaylist: (id, body) => apiSafe(`/playlists/${id}`, { method: "PATCH", body }),
     reorderPlaylist: (id, songIds) => apiSafe(`/playlists/${id}/reorder`, { method: "PATCH", body: { songIds } }),
+    duplicatePlaylist: (id, name) => apiSafe(`/playlists/${id}/duplicate`, { method: "POST", body: { name } }),
     sharePlaylist: (id) => apiSafe(`/playlists/${id}/share`, { method: "POST" }),
     unsharePlaylist: (id) => apiSafe(`/playlists/${id}/share`, { method: "DELETE" }),
     getShared: (token) => apiSafe(`/shared/${encodeURIComponent(token)}`),
@@ -1895,6 +1896,7 @@ function setupMediaSession() {
     const ms = navigator.mediaSession;
     document.addEventListener('trackchange', e => {
         const t = e.detail;
+        if (!t) return;
         ms.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '',
             artwork: t.cover ? [{ src: t.cover }] : [] });
     });
@@ -2164,6 +2166,88 @@ function setupSessionStore() {
     updateLikeButtonUI();
 }
 
+function openSaveQueueModal() {
+    if (!localStorage.getItem('token')) {
+        showToast(t('error.loginRequired'));
+        navigateToAuth();
+        return;
+    }
+    if (!state.queue.length) {
+        showToast(t('queue.empty'));
+        return;
+    }
+
+    const modal = document.getElementById('save-queue-modal');
+    const input = document.getElementById('save-queue-name');
+    const hint = document.getElementById('save-queue-hint');
+    if (!modal || !input) return;
+    input.value = t('player.queueDefaultName');
+    if (hint) hint.textContent = t('player.saveQueueHint', { count: state.queue.length });
+    modal.classList.add('active');
+    setTimeout(() => { input.focus(); input.select(); }, 50);
+}
+
+function closeSaveQueueModal() {
+    document.getElementById('save-queue-modal')?.classList.remove('active');
+}
+
+async function saveQueueAsPlaylist() {
+    const input = document.getElementById('save-queue-name');
+    const button = document.getElementById('confirm-save-queue');
+    const songs = [...state.queue];
+    if (!songs.length) {
+        showToast(t('queue.empty'));
+        return;
+    }
+
+    const name = input?.value.trim() || t('player.queueDefaultName');
+    if (button) button.disabled = true;
+    const playlist = await api.createPlaylist(name, '');
+    if (!playlist) {
+        if (button) button.disabled = false;
+        showToast(t('toast.queueSaveFailed'));
+        return;
+    }
+
+    let added = 0;
+    for (const song of songs) {
+        if (!song?.id) continue;
+        const result = await api.addSongToPlaylist(playlist.id, song.id);
+        if (result) added++;
+    }
+
+    if (button) button.disabled = false;
+    closeSaveQueueModal();
+    await loadPlaylistsData();
+    showToast(t('toast.queueSaved', { name: playlist.name, count: added }));
+}
+
+function clearQueue() {
+    if (!state.queue.length) {
+        showToast(t('queue.empty'));
+        return;
+    }
+    if (!window.confirm(t('player.clearQueueConfirm'))) return;
+
+    state.queue = state.currentTrack ? [state.currentTrack] : [];
+    state.originalQueue = [...state.queue];
+    state.currentIndex = 0;
+    renderQueue();
+    document.dispatchEvent(new CustomEvent('trackchange', { detail: state.currentTrack }));
+    showToast(t('player.queueCleared'));
+}
+
+function setupQueueTools() {
+    document.getElementById('queue-save-btn')?.addEventListener('click', openSaveQueueModal);
+    document.getElementById('queue-clear-btn')?.addEventListener('click', clearQueue);
+    document.getElementById('close-save-queue')?.addEventListener('click', closeSaveQueueModal);
+    document.getElementById('cancel-save-queue')?.addEventListener('click', closeSaveQueueModal);
+    document.getElementById('confirm-save-queue')?.addEventListener('click', saveQueueAsPlaylist);
+    document.getElementById('save-queue-name')?.addEventListener('keydown', event => {
+        if (event.key === 'Enter') saveQueueAsPlaylist();
+    });
+}
+
 function setupSleepTimer() {
     const btn = document.getElementById('btn-sleep'), label = document.getElementById('sleep-label');
     const volumeBar = document.getElementById('volume-bar');
@@ -2294,6 +2378,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupShortcuts();
     setupSettingsTabs();
     setupMobileQueueSheet();
+    setupQueueTools();
     setupSleepTimer();
     setupVisualizer();
     renderRecentSearches();

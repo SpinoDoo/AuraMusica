@@ -257,7 +257,8 @@ async function openPlaylist(id) {
     const actions = [
         { key: 'action.playAll', primary: true, handler: () => playCollection(playlist.songs || []) },
         { key: 'playlist.share', handler: () => sharePlaylist(playlist.id) },
-        { key: 'playlist.rename', handler: () => renamePlaylist(playlist.id) }
+        { key: 'playlist.rename', handler: () => renamePlaylist(playlist.id) },
+        { key: 'playlist.duplicate', handler: () => duplicatePlaylist(playlist.id) }
     ];
     if (playlist.share_token) {
         actions.push({ key: 'playlist.stopSharing', handler: () => stopSharingPlaylist(playlist.id) });
@@ -352,6 +353,19 @@ async function stopSharingPlaylist(id) {
     }
     showToast(t('playlist.sharingStopped'));
     openPlaylist(id);
+}
+
+async function duplicatePlaylist(id) {
+    const currentName = collectionState?.title || '';
+    const name = t('playlist.duplicateName', { name: currentName }).slice(0, 60);
+    const result = await api.duplicatePlaylist(id, name);
+    if (!result) {
+        showToast(t('toast.playlistDuplicateFailed'));
+        return;
+    }
+    await loadPlaylistsData();
+    showToast(t('toast.playlistDuplicated', { name: result.name }));
+    openPlaylist(result.id);
 }
 
 async function renamePlaylist(id) {

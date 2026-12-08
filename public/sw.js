@@ -1,4 +1,4 @@
-const CACHE = 'auramusica-shell-v7';
+const CACHE = 'auramusica-shell-v9';
 const SHELL = [
     '/index.html',
     '/style.css',

@@ -631,6 +631,16 @@
                         </button>
                     </div>
                     <div id="queue-panel" class="player-panel active" role="tabpanel" aria-labelledby="queue-tab">
+                        <div class="queue-toolbar">
+                            <button class="queue-tool" id="queue-save-btn" type="button" data-i18n-attr="title:player.saveQueue;aria-label:player.saveQueue">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                                <span data-i18n="player.saveQueue">Mentés listaként</span>
+                            </button>
+                            <button class="queue-tool" id="queue-clear-btn" type="button" data-i18n-attr="title:player.clearQueue;aria-label:player.clearQueue">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+                                <span data-i18n="player.clearQueue">Sor törlése</span>
+                            </button>
+                        </div>
                         <div class="queue-list" id="queue-container"></div>
                     </div>
                     <div id="lyrics-panel" class="player-panel lyrics-panel" role="tabpanel" aria-labelledby="lyrics-tab" hidden>
@@ -702,6 +712,22 @@
             <div class="modal-actions">
                 <button id="cancel-import-playlist" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
                 <button id="run-import-playlist" class="modal-btn confirm" data-i18n="playlist.importRun">Importálás</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="save-queue-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal-btn" id="close-save-queue">&times;</span>
+            <h3 data-i18n="player.saveQueueTitle">Lejátszási sor mentése</h3>
+            <p class="queue-save-hint" id="save-queue-hint" data-i18n="player.saveQueueHint">A sor dalai új lejátszási listába kerülnek.</p>
+            <div class="input-group">
+                <label for="save-queue-name" data-i18n="playlist.importName">Lista neve</label>
+                <input type="text" id="save-queue-name" maxlength="60" data-i18n-attr="placeholder:player.queueDefaultName">
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-save-queue" class="modal-btn cancel" data-i18n="modal.cancel">Mégse</button>
+                <button id="confirm-save-queue" class="modal-btn confirm" data-i18n="player.saveQueue">Mentés listaként</button>
             </div>
         </div>
     </div>
